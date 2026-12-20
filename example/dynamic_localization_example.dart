@@ -1,0 +1,49 @@
+import 'package:dynamic_localization/dynamic_localization.dart';
+
+void main() {
+  // The messages the app ships with.
+  final l10n = Localizer(
+    locale: 'de-AT',
+    messages: {
+      'en': {
+        'greeting': 'Hello {name}!',
+        'cart': {
+          'items':
+              '{count, plural, =0{Your cart is empty} one{# item} other{# items}}',
+          'checkout': 'Check out',
+        },
+      },
+      'de': {
+        'greeting': 'Hallo {name}!',
+        'cart': {
+          'items':
+              '{count, plural, =0{Dein Warenkorb ist leer} one{# Artikel} other{# Artikel}}',
+        },
+      },
+      'de-AT': {'greeting': 'Servus {name}!'},
+    },
+    onMissing: (key, locale) => print('missing: $key ($locale)'),
+  );
+
+  print(l10n.t('greeting', args: {'name': 'Mia'})); // de-AT
+  print(l10n.t('cart.items', args: {'count': 0})); // de
+  print(l10n.t('cart.items', args: {'count': 3}));
+  print(l10n.t('cart.checkout')); // en, the fallback
+  print('not translated yet: ${l10n.missingKeys('de-AT')}');
+
+  // Later: new texts arrive from a server.
+  l10n.changes.listen((_) => print('-- messages changed, rebuild'));
+  final report = l10n.update('de', {
+    'cart': {
+      'checkout': 'Zur Kasse',
+      // Wrong argument name: the code passes "count".
+      'items': '{anzahl, plural, one{# Artikel} other{# Artikel}}',
+    },
+    'greeting': 'Hallo {name', // does not parse
+  });
+  print('applied: ${report.applied}');
+  report.rejected.forEach((key, reason) => print('rejected $key: $reason'));
+
+  print(l10n.t('cart.checkout'));
+  print(l10n.t('cart.items', args: {'count': 1})); // still the shipped text
+}
