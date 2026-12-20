@@ -1,0 +1,17 @@
+name: dynamic_localization
+description: Translations that can change while the app runs. ICU-style plurals and selects, locale fallback, and updates that are checked before they replace a message. Pure Dart.
+version: 0.1.0
+repository: https://github.com/JenjohnsJohn/dynamic_localization
+issue_tracker: https://github.com/JenjohnsJohn/dynamic_localization/issues
+topics:
+  - localization
+  - i18n
+  - translation
+  - icu
+
+environment:
+  sdk: ^3.8.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.0
