@@ -1,0 +1,23 @@
+# Dart
+.dart_tool/
+.packages
+build/
+doc/api/
+coverage/
+
+# A package does not commit its lockfile.
+pubspec.lock
+
+# Editors and operating systems
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# Never commit secrets
+.env
+.env.*
+*.pem
+*.key
+*.jks
+*.keystore
