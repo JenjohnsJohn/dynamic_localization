@@ -1,0 +1,10 @@
+## 0.1.0
+
+- `Localizer`: messages per locale from nested maps, lookup through the region, the language and a
+  fallback locale, `onMissing` for keys that are nowhere.
+- Message syntax: `{name}` arguments, ICU-style `plural` (with `=n` cases and `#`) and `select`,
+  apostrophe quoting.
+- Plural rules for 22 languages, and your own rule per language or locale.
+- `update`: replace messages at runtime; a message that does not parse or changes its arguments is
+  rejected and reported, the others apply.
+- `changes` stream, `missingKeys`.
