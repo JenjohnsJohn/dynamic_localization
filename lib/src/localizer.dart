@@ -36,11 +36,16 @@ class Localizer {
     String fallbackLocale = 'en',
     Map<String, Map<String, Object?>> messages = const {},
     Map<String, PluralRule> pluralRules = const {},
+    Map<String, PluralRule> ordinalRules = const {},
     this.onMissing,
   }) : _locale = _normalise(locale),
        fallbackLocale = _normalise(fallbackLocale),
        _pluralRules = {
          for (final MapEntry(:key, :value) in pluralRules.entries)
+           key.toLowerCase(): value,
+       },
+       _ordinalRules = {
+         for (final MapEntry(:key, :value) in ordinalRules.entries)
            key.toLowerCase(): value,
        } {
     messages.forEach((locale, tree) {
@@ -61,6 +66,7 @@ class Localizer {
   final void Function(String key, String locale)? onMissing;
 
   final Map<String, PluralRule> _pluralRules;
+  final Map<String, PluralRule> _ordinalRules;
   final Map<String, Map<String, Pattern>> _messages = {};
   final StreamController<void> _changes = StreamController.broadcast();
   String _locale;
@@ -86,7 +92,13 @@ class Localizer {
   String t(String key, {Map<String, Object?> args = const {}}) {
     for (final locale in _chain(_locale)) {
       final pattern = _messages[locale]?[key];
-      if (pattern != null) return pattern.format(args, _ruleFor(locale));
+      if (pattern != null) {
+        return pattern.format(
+          args,
+          _ruleFor(locale),
+          ordinalRule: _ordinalRuleFor(locale),
+        );
+      }
     }
     onMissing?.call(key, _locale);
     return key;
@@ -162,6 +174,13 @@ class Localizer {
     return _pluralRules[locale] ??
         _pluralRules[language] ??
         pluralRuleFor(language);
+  }
+
+  PluralRule _ordinalRuleFor(String locale) {
+    final language = locale.split('-').first;
+    return _ordinalRules[locale] ??
+        _ordinalRules[language] ??
+        ordinalRuleFor(language);
   }
 
   /// `de-at` gives `de-at`, `de` and, unless switched off, the fallback.
