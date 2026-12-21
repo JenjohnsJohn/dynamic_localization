@@ -1,5 +1,7 @@
 /// Translations that can change while the app runs.
 library;
 
-export 'src/localizer.dart' show Localizer, UpdateReport;
+export 'src/localizer.dart' show Localizer, RestoreReport, UpdateReport;
 export 'src/plural.dart' show PluralRule, ordinalRuleFor, pluralRuleFor;
+export 'src/store.dart'
+    show MemoryUpdateStore, SavedLocale, SavedUpdates, UpdateStore;
