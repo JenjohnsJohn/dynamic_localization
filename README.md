@@ -54,8 +54,8 @@ report.rejected;  // {cart.items: Arguments {anzahl} differ from {count} in en,
 l10n.t('cart.items', args: {'count': 1}); // 1 Artikel - still the shipped text
 ```
 
-The package does not download anything. Fetching, caching and deciding when to ask again belong to
-the app; `update` takes the decoded map.
+The package does not download anything. Fetching and deciding when to ask again belong to the app;
+`update` takes the decoded map.
 
 ## Asking only for what changed
 
@@ -76,7 +76,48 @@ l10n.versionOf('de'); // 2026-12-21T09:00Z
 - `de` and `de-AT` are separate downloads with separate versions.
 - `Localizer(versions: {'en': '41'})` takes the versions the shipped files were exported at.
 
-Versions live in memory, like the updates themselves. Keeping both across a restart is on the roadmap.
+Without a store, versions live in memory, like the updates themselves.
+
+## Keeping updates across a restart
+
+Give the `Localizer` a store. Every applied update is saved with its version, and the next start
+applies what was saved over the shipped messages:
+
+```dart
+import 'dart:io';
+
+import 'package:dynamic_localization/dynamic_localization.dart';
+import 'package:dynamic_localization/file_store.dart';
+
+final l10n = Localizer(
+  locale: 'de',
+  messages: shipped,
+  store: FileUpdateStore(File('${directory.path}/translations.json')),
+);
+
+l10n.restored.locales; // {de: UpdateReport(applied: 2, rejected: {}, version: 7)}
+l10n.restored.error;   // null, or what the store threw when it was read
+
+final report = l10n.update('de', downloaded, version: response.version);
+report.saveError;      // null, or what the store threw when it was written
+```
+
+- Saved messages get the checks of `update` again on every start, against the messages shipped
+  now. One that no longer parses or no longer has the arguments of the fallback locale is skipped
+  and listed in `restored`; its locale then starts without the saved version, so the server is
+  asked again.
+- Nothing in the store makes the constructor throw. A file that is damaged or cannot be read is
+  reported in `restored.error` and counts as empty; the next applied update replaces it.
+- A save that fails does not undo the update. The texts are in use, `report.saveError` holds the
+  error, and the next save writes everything again, because a save is always the whole state.
+- `FileUpdateStore` writes a temporary file and renames it over the old one, so a crash in the
+  middle leaves the old file. It is in its own library because it needs `dart:io`; the main
+  library runs on the web.
+- `MemoryUpdateStore` keeps the state in memory. For any other storage implement `UpdateStore`:
+  `load` returns a `SavedUpdates`, `save` takes one, and `toJson` and `SavedUpdates.fromJson`
+  give the JSON form. Both methods are synchronous; with storage that is read asynchronously,
+  read it before the `Localizer` is created and pass a `MemoryUpdateStore` that starts with it.
+- A version from `Localizer(versions: ...)` is not saved. A saved version replaces it on start.
 
 ## Install
 
@@ -138,6 +179,11 @@ StreamBuilder<void>(
   message of version 8 was refused, so the version is not recorded then. The price is that the
   same download is asked for again until the text is fixed; the gain is that the fix arrives
   without anybody resetting anything.
+- **The memory is the truth, the store is a copy.** A text that passed the checks is shown even
+  when it could not be saved. Losing it at the next restart costs one more download; refusing it
+  now would keep a correct text off the screen.
+- **Saved updates are downloads, not shipped messages.** They fail soft every time they are read,
+  also after a release that changed the fallback locale under them.
 - **Messages are parsed once**, when they are added, not on every lookup.
 - **The plural rule comes from the locale the message was found in.** A Polish user who sees an
   English fallback text gets English plural forms for it. The same holds for positions.
@@ -151,11 +197,18 @@ StreamBuilder<void>(
 - Plural rules cover whole numbers exactly; fractions follow the simplified rules in the API docs.
 - Ordinal rules are built in for seven languages; a position that is a fraction or below zero is `other`.
 - Locale matching is by prefix (`de-AT`, then `de`); there is no script or region inference.
-- Updates and versions are kept in memory and are gone after a restart.
+- Without a store, updates and versions are kept in memory and are gone after a restart.
+- A store is read once, when the `Localizer` is created, and written synchronously on every update
+  that applied something. Two `Localizer`s on one file overwrite each other.
+- Saved updates stay over the shipped messages after an app update, also when the new release
+  ships a newer text for the same key. The saved version is sent to the server as before, so the
+  next download brings the locale up to date; to start clean, delete the file or save an empty
+  `SavedUpdates` before the `Localizer` is created.
+- `FileUpdateStore` needs `dart:io`. On the web use `MemoryUpdateStore` or your own `UpdateStore`.
 
 ## Roadmap
 
-- Persisting applied updates and versions (a store interface, so an update survives a restart)
+- Dropping saved updates of a locale when the app ships newer messages for it
 - A small Flutter example with a language switch
 
 ## Develop
