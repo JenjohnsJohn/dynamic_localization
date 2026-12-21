@@ -12,6 +12,8 @@ void main() {
               '{count, plural, =0{Your cart is empty} one{# item} other{# items}}',
           'checkout': 'Check out',
         },
+        'queue':
+            '{place, selectordinal, one{#st} two{#nd} few{#rd} other{#th}} in line',
       },
       'de': {
         'greeting': 'Hallo {name}!',
@@ -19,6 +21,7 @@ void main() {
           'items':
               '{count, plural, =0{Dein Warenkorb ist leer} one{# Artikel} other{# Artikel}}',
         },
+        'queue': '{place, selectordinal, other{#.}} in der Warteschlange',
       },
       'de-AT': {'greeting': 'Servus {name}!'},
     },
@@ -29,6 +32,10 @@ void main() {
   print(l10n.t('cart.items', args: {'count': 0})); // de
   print(l10n.t('cart.items', args: {'count': 3}));
   print(l10n.t('cart.checkout')); // en, the fallback
+  print(l10n.t('queue', args: {'place': 2})); // de: every position is "n."
+  l10n.locale = 'en';
+  print(l10n.t('queue', args: {'place': 2})); // en: 1st, 2nd, 3rd, 4th
+  l10n.locale = 'de-AT';
   print('not translated yet: ${l10n.missingKeys('de-AT')}');
 
   // Later: new texts arrive from a server.
