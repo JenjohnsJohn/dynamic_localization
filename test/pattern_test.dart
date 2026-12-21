@@ -53,6 +53,81 @@ void main() {
     });
   });
 
+  group('plural with an offset', () {
+    const likes =
+        '{n, plural, offset:1 =0{Nobody liked this} =1{{who} liked this} '
+        'one{{who} and one other liked this} other{{who} and # others liked this}}';
+
+    test('exact cases look at the number itself', () {
+      expect(format(likes, {'n': 0, 'who': 'Mia'}), 'Nobody liked this');
+      expect(format(likes, {'n': 1, 'who': 'Mia'}), 'Mia liked this');
+    });
+
+    test('the category and # use the number less the offset', () {
+      expect(
+        format(likes, {'n': 2, 'who': 'Mia'}),
+        'Mia and one other liked this',
+      );
+      expect(
+        format(likes, {'n': 12, 'who': 'Mia'}),
+        'Mia and 11 others liked this',
+      );
+    });
+
+    test('the category comes from the language of the message', () {
+      // Polish: 2-4 are "few", 5 and more "many" - counted after the offset.
+      const polish =
+          '{n, plural, offset:1 one{# inna osoba} few{# inne osoby} '
+          'many{# innych osób} other{# innej osoby}}';
+      String pl(int n) =>
+          Pattern.parse(polish).format({'n': n}, pluralRuleFor('pl'));
+      expect(pl(2), '1 inna osoba');
+      expect(pl(4), '3 inne osoby');
+      expect(pl(6), '5 innych osób');
+    });
+
+    test('an offset of zero and spaces around it change nothing', () {
+      const plain = '{n, plural, one{# item} other{# items}}';
+      const zero = '{n, plural,   offset: 0   one{# item} other{# items}}';
+      for (final n in [0, 1, 2, 1.5]) {
+        expect(format(zero, {'n': n}), format(plain, {'n': n}));
+      }
+    });
+
+    test('belongs to its own plural only', () {
+      const nested =
+          '{a, plural, offset:2 other{# more, {b, plural, other{# files}}}}';
+      expect(format(nested, {'a': 5, 'b': 4}), '3 more, 4 files');
+    });
+
+    test('a fraction keeps its fraction', () {
+      expect(
+        format('{n, plural, offset:1 other{# left}}', {'n': 2.5}),
+        '1.5 left',
+      );
+    });
+
+    for (final source in [
+      '{n, plural, offset: other{#}}',
+      '{n, plural, offset:-1 other{#}}',
+      '{n, plural, offset:1.5 other{#}}',
+      '{n, plural, offset:1other{#}}',
+      '{n, plural, offset:1}',
+    ]) {
+      test('rejects $source', () {
+        expect(() => Pattern.parse(source), throwsFormatException);
+      });
+    }
+
+    test('is only read in a plural', () {
+      // In a select "offset:1 other" is one odd case name, so "other" is missing.
+      expect(
+        () => Pattern.parse('{x, select, offset:1 other{a}}'),
+        throwsFormatException,
+      );
+    });
+  });
+
   group('select', () {
     const invite =
         '{role, select, admin{You manage {team}} other{You joined {team}}}';

@@ -1,7 +1,8 @@
 import 'plural.dart';
 
 /// A parsed message: literal text, `{name}` arguments and ICU-style
-/// `{n, plural, ...}` and `{x, select, ...}` blocks.
+/// `{n, plural, ...}` (with an optional `offset:`) and `{x, select, ...}`
+/// blocks.
 class Pattern {
   Pattern._(this._nodes);
 
@@ -61,17 +62,20 @@ class Pattern {
           out.write(count == null ? '#' : _number(count));
         case _Arg(:final name):
           out.write(args.containsKey(name) ? args[name] : '{$name}');
-        case _Choice(:final name, :final plural, :final cases):
+        case _Choice(:final name, :final plural, :final cases, :final offset):
           final value = args[name];
           if (!plural) {
             final branch = cases['$value'] ?? cases['other']!;
             _write(branch, args, rule, out, count);
           } else if (value is num) {
+            // An exact case looks at the number itself; the category and `#`
+            // use what is left after the offset.
+            final rest = value - offset;
             final branch =
                 cases['=${_number(value)}'] ??
-                cases[rule(value)] ??
+                cases[rule(rest)] ??
                 cases['other']!;
-            _write(branch, args, rule, out, value);
+            _write(branch, args, rule, out, rest);
           } else {
             out.write('{$name}');
           }
@@ -95,13 +99,16 @@ class _Arg extends _Node {
   final String name;
 }
 
-/// `#` inside a plural: the number the plural was chosen for.
+/// `#` inside a plural: the number the plural was chosen for, less its offset.
 class _Hash extends _Node {}
 
 class _Choice extends _Node {
-  _Choice(this.name, this.cases, {required this.plural});
+  _Choice(this.name, this.cases, {required this.plural, this.offset = 0});
   final String name;
   final bool plural;
+
+  /// What a plural takes off the number before it picks a category.
+  final int offset;
   final Map<String, List<_Node>> cases;
 }
 
@@ -175,6 +182,7 @@ class _Parser {
     }
     if (_take() == '}') _fail('"$kind" needs its cases');
 
+    final offset = kind == 'plural' ? _offset() : 0;
     final cases = <String, List<_Node>>{};
     while (true) {
       final selector = _until('{}').trim();
@@ -189,7 +197,22 @@ class _Parser {
       pos++;
     }
     if (!cases.containsKey('other')) _fail('"$kind" needs an "other" case');
-    return _Choice(name, cases, plural: kind == 'plural');
+    return _Choice(name, cases, plural: kind == 'plural', offset: offset);
+  }
+
+  /// Reads an optional `offset:n` at the start of a plural's cases.
+  int _offset() {
+    const marker = 'offset:';
+    var at = pos;
+    while (at < source.length && source[at].trim().isEmpty) {
+      at++;
+    }
+    if (!source.startsWith(marker, at)) return 0;
+    pos = at + marker.length;
+    final digits = RegExp(r'\s*(\d+)(?=[\s{}]|$)').matchAsPrefix(source, pos);
+    if (digits == null) _fail('"offset:" needs a whole number');
+    pos = digits.end;
+    return int.parse(digits.group(1)!);
   }
 
   /// Reads up to (not including) the first of [stops].
