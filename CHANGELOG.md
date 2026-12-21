@@ -1,3 +1,8 @@
+## 0.4.1
+
+- Docs: the README says the package is on pub.dev and installs it with
+  `dart pub add dynamic_localization`. No code changes.
+
 ## 0.4.0
 
 - A version per locale, so an app can ask a server only for what changed:
