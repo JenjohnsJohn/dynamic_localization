@@ -2,8 +2,13 @@ import 'package:dynamic_localization/dynamic_localization.dart';
 import 'package:dynamic_localization/src/pattern.dart';
 import 'package:test/test.dart';
 
-String format(String source, [Map<String, Object?> args = const {}]) =>
-    Pattern.parse(source).format(args, pluralRuleFor('en'));
+String format(
+  String source, [
+  Map<String, Object?> args = const {},
+  String language = 'en',
+]) => Pattern.parse(
+  source,
+).format(args, pluralRuleFor(language), ordinalRule: ordinalRuleFor(language));
 
 void main() {
   group('arguments', () {
@@ -126,6 +131,97 @@ void main() {
         throwsFormatException,
       );
     });
+  });
+
+  group('selectordinal', () {
+    const place = '{n, selectordinal, one{#st} two{#nd} few{#rd} other{#th}}';
+
+    test('English positions', () {
+      final written = [
+        for (final n in [1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101, 111, 112])
+          format(place, {'n': n}),
+      ];
+      expect(written, [
+        '1st',
+        '2nd',
+        '3rd',
+        '4th',
+        '11th',
+        '12th',
+        '13th',
+        '21st',
+        '22nd',
+        '23rd',
+        '101st',
+        '111th',
+        '112th',
+      ]);
+    });
+
+    test('an exact case comes before the category', () {
+      const medal = '{n, selectordinal, =1{Gold} one{#st} other{#th}}';
+      expect(format(medal, {'n': 1}), 'Gold');
+      expect(format(medal, {'n': 21}), '21st');
+    });
+
+    test('uses the ordinal rule, plural uses the cardinal one', () {
+      const both =
+          '{n, plural, one{# floor} other{# floors}}, '
+          '{n, selectordinal, one{#st} two{#nd} few{#rd} other{#th}}';
+      expect(format(both, {'n': 2}), '2 floors, 2nd');
+      expect(format(both, {'n': 21}), '21 floors, 21st');
+    });
+
+    test('French has a form for the first only', () {
+      const etage = '{n, selectordinal, one{#er} other{#e}} étage';
+      expect(format(etage, {'n': 1}, 'fr'), '1er étage');
+      expect(format(etage, {'n': 2}, 'fr'), '2e étage');
+      expect(format(etage, {'n': 21}, 'fr'), '21e étage');
+    });
+
+    test('a language without ordinal forms takes other', () {
+      const platz = '{n, selectordinal, one{wrong} other{#.}} Platz';
+      expect(format(platz, {'n': 1}, 'de'), '1. Platz');
+    });
+
+    test('without an ordinal rule every position is other', () {
+      final pattern = Pattern.parse(place);
+      expect(pattern.format({'n': 1}, pluralRuleFor('en')), '1th');
+    });
+
+    test('a fraction or a negative number is other', () {
+      expect(format(place, {'n': 1.5}), '1.5th');
+      expect(format(place, {'n': -1}), '-1th');
+    });
+
+    test('a value that is not a number stays visible', () {
+      expect(format(place, {'n': 'first'}), '{n}');
+    });
+
+    test('takes an offset like a plural', () {
+      expect(
+        format('{n, selectordinal, offset:1 one{#st} other{#th}}', {'n': 2}),
+        '1st',
+      );
+    });
+
+    test('lists its argument and the ones in its cases', () {
+      final pattern = Pattern.parse(
+        '{n, selectordinal, one{{who} is #st} other{{who} is #th}}',
+      );
+      expect(pattern.arguments, {'n', 'who'});
+    });
+
+    for (final source in [
+      '{n, selectordinal}',
+      '{n, selectordinal, one{#st}}',
+      '{n, selectordinal, one{a} one{b} other{c}}',
+      '{n, selectOrdinal, other{#}}',
+    ]) {
+      test('rejects $source', () {
+        expect(() => Pattern.parse(source), throwsFormatException);
+      });
+    }
   });
 
   group('select', () {
@@ -256,6 +352,19 @@ void main() {
       });
     });
 
+    test('an unknown type names the three that exist', () {
+      expect(
+        () => Pattern.parse('{n, number}'),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            contains('plural, selectordinal and select'),
+          ),
+        ),
+      );
+    });
+
     test(
       'Japanese has one form, an unknown language gets the English rule',
       () {
@@ -263,5 +372,76 @@ void main() {
         expect(pluralRuleFor('xx')(1), 'one');
       },
     );
+  });
+
+  group('ordinal rules', () {
+    Map<int, String> of(String language, List<int> numbers) => {
+      for (final n in numbers) n: ordinalRuleFor(language)(n),
+    };
+
+    test('English', () {
+      expect(of('en', [0, 1, 2, 3, 4, 11, 12, 13, 21, 102, 113]), {
+        0: 'other',
+        1: 'one',
+        2: 'two',
+        3: 'few',
+        4: 'other',
+        11: 'other',
+        12: 'other',
+        13: 'other',
+        21: 'one',
+        102: 'two',
+        113: 'other',
+      });
+      expect(ordinalRuleFor('EN')(1), 'one');
+    });
+
+    test('Swedish', () {
+      expect(of('sv', [1, 2, 3, 11, 12, 21, 22, 112]), {
+        1: 'one',
+        2: 'one',
+        3: 'other',
+        11: 'other',
+        12: 'other',
+        21: 'one',
+        22: 'one',
+        112: 'other',
+      });
+    });
+
+    test('Italian', () {
+      expect(of('it', [1, 8, 11, 18, 80, 800, 88]), {
+        1: 'other',
+        8: 'many',
+        11: 'many',
+        18: 'other',
+        80: 'many',
+        800: 'many',
+        88: 'other',
+      });
+    });
+
+    test('Hungarian, Ukrainian, French and Vietnamese', () {
+      expect(of('hu', [1, 5, 2, 15]), {
+        1: 'one',
+        5: 'one',
+        2: 'other',
+        15: 'other',
+      });
+      expect(of('uk', [3, 13, 23, 4]), {
+        3: 'few',
+        13: 'other',
+        23: 'few',
+        4: 'other',
+      });
+      expect(of('fr', [1, 2, 21]), {1: 'one', 2: 'other', 21: 'other'});
+      expect(of('vi', [1, 2]), {1: 'one', 2: 'other'});
+    });
+
+    test('every other language has one form', () {
+      for (final language in ['de', 'nl', 'pl', 'ru', 'ja', 'xx']) {
+        expect(of(language, [1, 2, 3]).values.toSet(), {'other'});
+      }
+    });
   });
 }
