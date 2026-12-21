@@ -82,6 +82,66 @@ void main() {
       );
       expect(l10n.t('n', args: {'n': 2}), 'pair');
     });
+
+    test('positions follow the locale the message was found in', () {
+      final l10n = Localizer(
+        locale: 'fr',
+        messages: {
+          'en': {
+            'floor':
+                '{n, selectordinal, one{#st} two{#nd} few{#rd} other{#th}} floor',
+            'place':
+                '{n, selectordinal, one{#st} two{#nd} few{#rd} other{#th}} place',
+          },
+          'fr': {'floor': '{n, selectordinal, one{#er} other{#e}} étage'},
+        },
+      );
+      expect(l10n.t('floor', args: {'n': 1}), '1er étage');
+      expect(l10n.t('floor', args: {'n': 2}), '2e étage');
+      // Not translated: the English text with English positions.
+      expect(l10n.t('place', args: {'n': 2}), '2nd place');
+    });
+
+    test('takes an ordinal rule for a language or a locale', () {
+      final l10n = Localizer(
+        locale: 'ca',
+        ordinalRules: {
+          'CA': (n) => switch (n) {
+            1 || 3 => 'one',
+            2 => 'two',
+            4 => 'few',
+            _ => 'other',
+          },
+        },
+        messages: {
+          'ca': {'n': '{n, selectordinal, one{#r} two{#n} few{#t} other{#è}}'},
+        },
+      );
+      expect(
+        [
+          for (final n in [1, 2, 3, 4, 5]) l10n.t('n', args: {'n': n}),
+        ],
+        ['1r', '2n', '3r', '4t', '5è'],
+      );
+    });
+
+    test('an update with a selectordinal is checked like any other', () {
+      final l10n = Localizer(
+        locale: 'de',
+        messages: {
+          'en': {'place': '{n, selectordinal, one{#st} other{#th}} place'},
+        },
+      );
+      final report = l10n.update('de', {
+        'place': '{n, selectordinal, other{#.}} Platz',
+      });
+      expect(report.applied, ['place']);
+      expect(l10n.t('place', args: {'n': 3}), '3. Platz');
+      final bad = l10n.update('de', {
+        'place': '{platz, selectordinal, other{#.}} Platz',
+      });
+      expect(bad.rejected.keys, ['place']);
+    });
   });
 
   group('constructor', () {
