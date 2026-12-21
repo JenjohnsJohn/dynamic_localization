@@ -1,3 +1,12 @@
+## 0.4.0
+
+- A version per locale, so an app can ask a server only for what changed:
+  `update(locale, messages, version: ...)` records it, `versionOf(locale)` and `versions` read it,
+  and `Localizer(versions: ...)` takes the versions the app ships with.
+- The version is recorded only when no message of the update was rejected; `UpdateReport.version`
+  says whether it was. An update without messages records it too.
+- A version is text the package stores and hands back. It is never compared or parsed.
+
 ## 0.3.0
 
 - `selectordinal` for positions: `{place, selectordinal, one{#st} two{#nd} few{#rd} other{#th}}`.
