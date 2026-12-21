@@ -5,7 +5,11 @@ import 'plural.dart';
 
 /// What [Localizer.update] did with the messages it was given.
 class UpdateReport {
-  const UpdateReport({required this.applied, required this.rejected});
+  const UpdateReport({
+    required this.applied,
+    required this.rejected,
+    this.version,
+  });
 
   /// Keys whose message was replaced or added.
   final List<String> applied;
@@ -13,11 +17,16 @@ class UpdateReport {
   /// Keys that were left as they were, with the reason.
   final Map<String, String> rejected;
 
+  /// The version that was recorded for the locale, or null when the update
+  /// came without one or a rejection kept it from being recorded.
+  final String? version;
+
   bool get hasRejections => rejected.isNotEmpty;
 
   @override
   String toString() =>
-      'UpdateReport(applied: ${applied.length}, rejected: $rejected)';
+      'UpdateReport(applied: ${applied.length}, rejected: $rejected'
+      '${version == null ? '' : ', version: $version'})';
 }
 
 /// Looks up messages for a locale and lets them be replaced at runtime.
@@ -31,12 +40,16 @@ class Localizer {
   ///
   /// [fallbackLocale] is the locale every key exists in. It is also the
   /// reference that updates are checked against.
+  ///
+  /// [versions] says which version of its messages each locale starts with,
+  /// for example the one the shipped files were exported at. See [versionOf].
   Localizer({
     required String locale,
     String fallbackLocale = 'en',
     Map<String, Map<String, Object?>> messages = const {},
     Map<String, PluralRule> pluralRules = const {},
     Map<String, PluralRule> ordinalRules = const {},
+    Map<String, String> versions = const {},
     this.onMissing,
   }) : _locale = _normalise(locale),
        fallbackLocale = _normalise(fallbackLocale),
@@ -58,6 +71,12 @@ class Localizer {
         }
       });
     });
+    versions.forEach((locale, version) {
+      if (version.trim().isEmpty) {
+        throw ArgumentError.value(version, 'versions', 'Empty for $locale');
+      }
+      _versions[_normalise(locale)] = version;
+    });
   }
 
   final String fallbackLocale;
@@ -68,6 +87,7 @@ class Localizer {
   final Map<String, PluralRule> _pluralRules;
   final Map<String, PluralRule> _ordinalRules;
   final Map<String, Map<String, Pattern>> _messages = {};
+  final Map<String, String> _versions = {};
   final StreamController<void> _changes = StreamController.broadcast();
   String _locale;
 
@@ -109,13 +129,35 @@ class Localizer {
     _locale,
   ).any((locale) => _messages[locale]?.containsKey(key) ?? false);
 
+  /// The version of the messages of exactly [locale], or null when none was
+  /// given. `de-AT` and `de` are separate downloads and have separate
+  /// versions; nothing is inherited.
+  ///
+  /// A version is whatever the server calls its state: a number, a
+  /// timestamp, an ETag. It is stored and handed back, never compared.
+  String? versionOf(String locale) => _versions[_normalise(locale)];
+
+  /// Every locale that has a version, with it. Send this to the server to
+  /// get back only what changed. Not modifiable.
+  Map<String, String> get versions => Map.unmodifiable(_versions);
+
   /// Replaces or adds messages of [locale], for example after a download.
   ///
   /// Each message is checked on its own and the others still apply:
   /// a message that cannot be parsed is rejected, and so is one that uses
   /// different arguments than the same key in the fallback locale, because
   /// the calling code passes exactly those. A rejected key keeps its old text.
-  UpdateReport update(String locale, Map<String, Object?> messages) {
+  ///
+  /// [version] is what the server calls the state these messages bring the
+  /// locale to. It is recorded only when nothing was rejected: with a
+  /// rejection the locale is not at that version, and the next request
+  /// should still ask from the old one. An update without messages records
+  /// it too ("nothing changed up to here"). An empty version is ignored.
+  UpdateReport update(
+    String locale,
+    Map<String, Object?> messages, {
+    String? version,
+  }) {
     final target = _normalise(locale);
     final reference = _messages[fallbackLocale] ?? const {};
     final applied = <String>[];
@@ -154,7 +196,15 @@ class Localizer {
       _messages.putIfAbsent(target, () => {}).addAll(accepted);
       _changes.add(null);
     }
-    return UpdateReport(applied: applied, rejected: rejected);
+    String? recorded;
+    if (version != null && version.trim().isNotEmpty && rejected.isEmpty) {
+      _versions[target] = recorded = version;
+    }
+    return UpdateReport(
+      applied: applied,
+      rejected: rejected,
+      version: recorded,
+    );
   }
 
   /// Keys of the fallback locale that [locale] and its parents do not have.

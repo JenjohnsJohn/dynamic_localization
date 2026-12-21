@@ -271,6 +271,127 @@ void main() {
     );
   });
 
+  group('versions', () {
+    test('a locale has no version until it is given one', () {
+      final l10n = build();
+      expect(l10n.versionOf('de'), isNull);
+      expect(l10n.versions, isEmpty);
+    });
+
+    test('an update that applies completely records its version', () {
+      final l10n = build();
+      final report = l10n.update('de', {
+        'cart': {'checkout': 'Zur Kasse'},
+      }, version: '7');
+      expect(report.version, '7');
+      expect(l10n.versionOf('de'), '7');
+      expect(l10n.versions, {'de': '7'});
+    });
+
+    test('a rejection keeps the old version, the good messages apply', () {
+      final l10n = build(locale: 'de');
+      l10n.update('de', {'cart.checkout': 'Kasse'}, version: '7');
+      final report = l10n.update('de', {
+        'cart.checkout': 'Zur Kasse',
+        'greeting': 'Hallo {name',
+      }, version: '8');
+      expect(report.applied, ['cart.checkout']);
+      expect(report.version, isNull);
+      expect(l10n.versionOf('de'), '7');
+      expect(l10n.t('cart.checkout'), 'Zur Kasse');
+    });
+
+    test('a malformed tree records nothing', () {
+      final l10n = build();
+      final report = l10n.update('de', {'count': 3}, version: '8');
+      expect(report.version, isNull);
+      expect(l10n.versionOf('de'), isNull);
+    });
+
+    test(
+      'an update without messages moves the version and changes nothing',
+      () async {
+        final l10n = build();
+        var events = 0;
+        final subscription = l10n.changes.listen((_) => events++);
+        final report = l10n.update('de', const {}, version: '2026-12-21');
+        await Future<void>.delayed(Duration.zero);
+        expect(report.applied, isEmpty);
+        expect(report.version, '2026-12-21');
+        expect(l10n.versionOf('de'), '2026-12-21');
+        expect(events, 0);
+        await subscription.cancel();
+        await l10n.dispose();
+      },
+    );
+
+    test('an update without a version leaves the version alone', () {
+      final l10n = build();
+      l10n.update('de', {'cart.checkout': 'Kasse'}, version: '7');
+      final report = l10n.update('de', {'cart.checkout': 'Zur Kasse'});
+      expect(report.version, isNull);
+      expect(l10n.versionOf('de'), '7');
+    });
+
+    test('an empty version is ignored', () {
+      final l10n = build();
+      final report = l10n.update('de', {
+        'cart.checkout': 'Kasse',
+      }, version: ' ');
+      expect(report.applied, ['cart.checkout']);
+      expect(report.version, isNull);
+      expect(l10n.versionOf('de'), isNull);
+    });
+
+    test('versions are kept per locale and never inherited', () {
+      final l10n = build();
+      l10n.update('de', const {}, version: '7');
+      l10n.update('de_AT', const {}, version: '3');
+      expect(l10n.versionOf('de-AT'), '3');
+      expect(l10n.versionOf('DE'), '7');
+      expect(l10n.versionOf('de-CH'), isNull);
+      expect(l10n.versions, {'de': '7', 'de-at': '3'});
+    });
+
+    test('the constructor takes the versions the app ships with', () {
+      final l10n = Localizer(
+        locale: 'de',
+        messages: {
+          'en': {'ok': 'OK'},
+        },
+        versions: {'en': '41', 'de_AT': '40'},
+      );
+      expect(l10n.versions, {'en': '41', 'de-at': '40'});
+      l10n.update('en', const {}, version: '42');
+      expect(l10n.versionOf('en'), '42');
+    });
+
+    test('an empty shipped version is a mistake in the code', () {
+      expect(
+        () => Localizer(locale: 'en', versions: {'en': ''}),
+        throwsArgumentError,
+      );
+    });
+
+    test('the map of versions cannot be changed from outside', () {
+      final l10n = build()..update('de', const {}, version: '7');
+      expect(() => l10n.versions['de'] = '9', throwsUnsupportedError);
+      expect(l10n.versionOf('de'), '7');
+    });
+
+    test('the report names the version in toString', () {
+      final l10n = build();
+      expect(
+        l10n.update('de', const {}, version: '7').toString(),
+        'UpdateReport(applied: 0, rejected: {}, version: 7)',
+      );
+      expect(
+        l10n.update('de', const {}).toString(),
+        'UpdateReport(applied: 0, rejected: {})',
+      );
+    });
+  });
+
   test('missingKeys lists what a locale still takes from the fallback', () {
     final l10n = build();
     expect(l10n.missingKeys('de-AT'), {'cart.checkout'});

@@ -53,4 +53,11 @@ void main() {
 
   print(l10n.t('cart.checkout'));
   print(l10n.t('cart.items', args: {'count': 1})); // still the shipped text
+
+  // With a version, the next request can ask only for what changed since.
+  // It is recorded when every message of the update applied.
+  l10n.update('de', {
+    'cart.checkout': 'Jetzt zur Kasse',
+  }, version: '2026-12-21');
+  print('versions to send with the next request: ${l10n.versions}');
 }

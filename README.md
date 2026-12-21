@@ -6,7 +6,7 @@ Translations that can change while the app runs. Ship the messages with the app,
 later from a server, and be sure that a broken download cannot take a screen down: every incoming
 message is checked before it replaces the one that works. Pure Dart, no dependencies, no Flutter.
 
-> Status: 0.3.0, not on pub.dev yet.
+> Status: 0.4.0, not on pub.dev yet.
 
 ## Example
 
@@ -55,6 +55,27 @@ l10n.t('cart.items', args: {'count': 1}); // 1 Artikel - still the shipped text
 
 The package does not download anything. Fetching, caching and deciding when to ask again belong to
 the app; `update` takes the decoded map.
+
+## Asking only for what changed
+
+Give an update the version the server calls it, and read the versions back for the next request:
+
+```dart
+l10n.update('de', downloaded, version: response.version);
+
+l10n.versions;        // {de: 2026-12-21T09:00Z} - send this along next time
+l10n.versionOf('de'); // 2026-12-21T09:00Z
+```
+
+- A version is text: a number, a timestamp, an ETag. It is stored and handed back, never compared.
+- It is recorded only when every message of the update applied. After a rejection the locale stays
+  at its old version, `report.version` is null, and the next request asks from the old version
+  again. The messages that were fine are in use either way.
+- An update with no messages records the version too: "nothing new up to here".
+- `de` and `de-AT` are separate downloads with separate versions.
+- `Localizer(versions: {'en': '41'})` takes the versions the shipped files were exported at.
+
+Versions live in memory, like the updates themselves. Keeping both across a restart is on the roadmap.
 
 ## Install
 
@@ -118,6 +139,10 @@ StreamBuilder<void>(
   applied per key and the report says which keys did not make it.
 - **Nothing throws while a page is built.** A missing key is returned as the key, a missing argument
   is shown as `{name}`. Both are visible on screen and `onMissing` reports the key.
+- **A version is a claim about the whole locale.** "German is at version 8" is false while one
+  message of version 8 was refused, so the version is not recorded then. The price is that the
+  same download is asked for again until the text is fixed; the gain is that the fix arrives
+  without anybody resetting anything.
 - **Messages are parsed once**, when they are added, not on every lookup.
 - **The plural rule comes from the locale the message was found in.** A Polish user who sees an
   English fallback text gets English plural forms for it. The same holds for positions.
@@ -125,17 +150,17 @@ StreamBuilder<void>(
   rule is the common case. For positions a wrong guess would print "2nd" forms into a language
   that has none, so the default is the single form `other`.
 
-## Limits of 0.3.0
+## Limits of 0.4.0
 
 - Numbers and dates are written with `toString()`; there is no number, date or currency formatting.
 - Plural rules cover whole numbers exactly; fractions follow the simplified rules in the API docs.
 - Ordinal rules are built in for seven languages; a position that is a fraction or below zero is `other`.
 - Locale matching is by prefix (`de-AT`, then `de`); there is no script or region inference.
+- Updates and versions are kept in memory and are gone after a restart.
 
 ## Roadmap
 
-- Persisting applied updates (a store interface, so an update survives a restart)
-- A version per locale, to ask a server only for what changed
+- Persisting applied updates and versions (a store interface, so an update survives a restart)
 - A small Flutter example with a language switch
 
 ## Develop
