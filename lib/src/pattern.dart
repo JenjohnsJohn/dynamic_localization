@@ -1,8 +1,8 @@
 import 'plural.dart';
 
 /// A parsed message: literal text, `{name}` arguments and ICU-style
-/// `{n, plural, ...}` (with an optional `offset:`) and `{x, select, ...}`
-/// blocks.
+/// `{n, plural, ...}`, `{n, selectordinal, ...}` (both with an optional
+/// `offset:`) and `{x, select, ...}` blocks.
 class Pattern {
   Pattern._(this._nodes);
 
@@ -25,11 +25,20 @@ class Pattern {
   ///
   /// An argument that is missing is written as `{name}`, so a mistake shows
   /// on screen and does not throw while a page is being built.
-  String format(Map<String, Object?> args, PluralRule rule) {
+  ///
+  /// [rule] picks the category of a `plural`, [ordinalRule] the one of a
+  /// `selectordinal`. Without an [ordinalRule] every position is `other`.
+  String format(
+    Map<String, Object?> args,
+    PluralRule rule, {
+    PluralRule? ordinalRule,
+  }) {
     final out = StringBuffer();
-    _write(_nodes, args, rule, out, null);
+    _write(_nodes, args, (rule, ordinalRule ?? _alwaysOther), out, null);
     return out.toString();
   }
+
+  static String _alwaysOther(num n) => 'other';
 
   static Iterable<String> _names(List<_Node> nodes) sync* {
     for (final node in nodes) {
@@ -50,7 +59,7 @@ class Pattern {
   static void _write(
     List<_Node> nodes,
     Map<String, Object?> args,
-    PluralRule rule,
+    (PluralRule cardinal, PluralRule ordinal) rules,
     StringBuffer out,
     num? count,
   ) {
@@ -62,20 +71,21 @@ class Pattern {
           out.write(count == null ? '#' : _number(count));
         case _Arg(:final name):
           out.write(args.containsKey(name) ? args[name] : '{$name}');
-        case _Choice(:final name, :final plural, :final cases, :final offset):
+        case _Choice(:final name, :final kind, :final cases, :final offset):
           final value = args[name];
-          if (!plural) {
+          if (kind == _Kind.select) {
             final branch = cases['$value'] ?? cases['other']!;
-            _write(branch, args, rule, out, count);
+            _write(branch, args, rules, out, count);
           } else if (value is num) {
             // An exact case looks at the number itself; the category and `#`
             // use what is left after the offset.
             final rest = value - offset;
+            final rule = kind == _Kind.ordinal ? rules.$2 : rules.$1;
             final branch =
                 cases['=${_number(value)}'] ??
                 cases[rule(rest)] ??
                 cases['other']!;
-            _write(branch, args, rule, out, rest);
+            _write(branch, args, rules, out, rest);
           } else {
             out.write('{$name}');
           }
@@ -99,15 +109,32 @@ class _Arg extends _Node {
   final String name;
 }
 
-/// `#` inside a plural: the number the plural was chosen for, less its offset.
+/// `#` inside a plural or selectordinal: the number the case was chosen for,
+/// less its offset.
 class _Hash extends _Node {}
 
-class _Choice extends _Node {
-  _Choice(this.name, this.cases, {required this.plural, this.offset = 0});
-  final String name;
-  final bool plural;
+/// What a block chooses its case by: how many (`plural`), which position
+/// (`selectordinal`) or a text (`select`).
+enum _Kind {
+  plural,
+  ordinal,
+  select;
 
-  /// What a plural takes off the number before it picks a category.
+  static _Kind? of(String word) => switch (word) {
+    'plural' => plural,
+    'selectordinal' => ordinal,
+    'select' => select,
+    _ => null,
+  };
+}
+
+class _Choice extends _Node {
+  _Choice(this.name, this.cases, {required this.kind, this.offset = 0});
+  final String name;
+  final _Kind kind;
+
+  /// What a plural or selectordinal takes off the number before it picks a
+  /// category.
   final int offset;
   final Map<String, List<_Node>> cases;
 }
@@ -121,7 +148,8 @@ class _Parser {
   Never _fail(String message) => throw FormatException(message, source, pos);
 
   /// Reads text and blocks up to the `}` that closes the enclosing branch.
-  /// [inPlural] is non-null inside a plural branch, where `#` is the number.
+  /// [inPlural] is true inside a branch of a plural or selectordinal, where
+  /// `#` is the number.
   List<_Node> message(bool? inPlural) {
     final nodes = <_Node>[];
     final text = StringBuffer();
@@ -176,13 +204,17 @@ class _Parser {
     }
     if (_take() == '}') return _Arg(name);
 
-    final kind = _until(',}').trim();
-    if (kind != 'plural' && kind != 'select') {
-      _fail('Unknown type "$kind" (plural and select are supported)');
+    final word = _until(',}').trim();
+    final kind = _Kind.of(word);
+    if (kind == null) {
+      _fail(
+        'Unknown type "$word" (plural, selectordinal and select are supported)',
+      );
     }
-    if (_take() == '}') _fail('"$kind" needs its cases');
+    if (_take() == '}') _fail('"$word" needs its cases');
 
-    final offset = kind == 'plural' ? _offset() : 0;
+    final counts = kind != _Kind.select;
+    final offset = counts ? _offset() : 0;
     final cases = <String, List<_Node>>{};
     while (true) {
       final selector = _until('{}').trim();
@@ -192,15 +224,16 @@ class _Parser {
       }
       if (selector.isEmpty) _fail('A case needs a name before "{"');
       if (cases.containsKey(selector)) _fail('Case "$selector" appears twice');
-      cases[selector] = message(kind == 'plural');
+      cases[selector] = message(counts);
       if (pos >= source.length) _fail('Case "$selector" is not closed');
       pos++;
     }
-    if (!cases.containsKey('other')) _fail('"$kind" needs an "other" case');
-    return _Choice(name, cases, plural: kind == 'plural', offset: offset);
+    if (!cases.containsKey('other')) _fail('"$word" needs an "other" case');
+    return _Choice(name, cases, kind: kind, offset: offset);
   }
 
-  /// Reads an optional `offset:n` at the start of a plural's cases.
+  /// Reads an optional `offset:n` at the start of the cases of a plural or
+  /// selectordinal.
   int _offset() {
     const marker = 'offset:';
     var at = pos;

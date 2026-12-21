@@ -1,3 +1,13 @@
+## 0.3.0
+
+- `selectordinal` for positions: `{place, selectordinal, one{#st} two{#nd} few{#rd} other{#th}}`.
+  It takes exact `=n` cases, `#` and `offset:` like `plural`, and picks its category with the
+  ordinal rule of the language.
+- Ordinal rules for English, French, Hungarian, Italian, Swedish, Ukrainian and Vietnamese; every
+  other language has the single form `other`. `ordinalRuleFor` returns the built-in rule, and
+  `Localizer(ordinalRules: ...)` takes your own per language or locale.
+- The message for an unknown type now names all three: plural, selectordinal and select.
+
 ## 0.2.0
 
 - `offset:` in plurals: `{n, plural, offset:1 =1{{who}} one{{who} and one other} other{{who} and # others}}`.

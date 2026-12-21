@@ -6,7 +6,7 @@ Translations that can change while the app runs. Ship the messages with the app,
 later from a server, and be sure that a broken download cannot take a screen down: every incoming
 message is checked before it replaces the one that works. Pure Dart, no dependencies, no Flutter.
 
-> Status: 0.2.0, not on pub.dev yet.
+> Status: 0.3.0, not on pub.dev yet.
 
 ## Example
 
@@ -75,16 +75,23 @@ dependencies:
 | `Hello {name}` | An argument. |
 | `{n, plural, =0{none} one{# file} other{# files}}` | Chosen by number: an exact `=n` case first, then the plural category of the language, then `other`. `#` is the number. |
 | `{n, plural, offset:1 =1{{who}} one{{who} and one other} other{{who} and # others}}` | `offset:` is taken off the number before the category is chosen and before `#` is written; exact `=n` cases still compare the number itself. With `n` = 3: "Mia and 2 others". |
+| `{n, selectordinal, one{#st} two{#nd} few{#rd} other{#th}}` | Chosen by position: 1st, 2nd, 3rd, 4th, 21st. Exact `=n` cases, `#` and `offset:` work as in `plural`; the category comes from the ordinal rule of the language. |
 | `{role, select, admin{...} other{...}}` | Chosen by text. |
 | `'{'`, `'}'`, `'#'`, `''` | Literal braces, `#` and apostrophe. An apostrophe inside a word needs no quoting; one directly before `{` does (`l''{name}`). |
 
-`plural` and `select` need an `other` case and can be nested. Messages are given as maps, one per
+`plural`, `selectordinal` and `select` need an `other` case and can be nested. Messages are given as maps, one per
 locale; nested maps become dotted keys (`cart.items`).
 
 Plural categories are built in for Arabic, Czech, Dutch, English, Finnish, French, German, Greek,
 Hungarian, Indonesian, Japanese, Korean, Norwegian Bokmål, Polish, Russian, Slovak, Swedish, Thai,
 Turkish, Ukrainian, Vietnamese and Chinese. For another language pass your own:
 `Localizer(pluralRules: {'lt': (n) => ...})`.
+
+Positions (`selectordinal`) have their own rules, and most languages need none: German, Dutch,
+Polish or Japanese write every position the same way, so `{n, selectordinal, other{#.}}` is the
+whole message. Rules with more than one form are built in for English, French, Hungarian, Italian,
+Swedish, Ukrainian and Vietnamese; a language that is not built in has the single form `other`.
+Pass your own with `Localizer(ordinalRules: {'ca': (n) => ...})`.
 
 ## In a Flutter app
 
@@ -113,20 +120,22 @@ StreamBuilder<void>(
   is shown as `{name}`. Both are visible on screen and `onMissing` reports the key.
 - **Messages are parsed once**, when they are added, not on every lookup.
 - **The plural rule comes from the locale the message was found in.** A Polish user who sees an
-  English fallback text gets English plural forms for it.
+  English fallback text gets English plural forms for it. The same holds for positions.
+- **An unknown language counts like English but has no ordinal forms.** For plurals the English
+  rule is the common case. For positions a wrong guess would print "2nd" forms into a language
+  that has none, so the default is the single form `other`.
 
-## Limits of 0.2.0
+## Limits of 0.3.0
 
 - Numbers and dates are written with `toString()`; there is no number, date or currency formatting.
-- No `selectordinal`.
 - Plural rules cover whole numbers exactly; fractions follow the simplified rules in the API docs.
+- Ordinal rules are built in for seven languages; a position that is a fraction or below zero is `other`.
 - Locale matching is by prefix (`de-AT`, then `de`); there is no script or region inference.
 
 ## Roadmap
 
 - Persisting applied updates (a store interface, so an update survives a restart)
 - A version per locale, to ask a server only for what changed
-- `selectordinal`
 - A small Flutter example with a language switch
 
 ## Develop
