@@ -1,12 +1,13 @@
 # dynamic_localization
 
 [![CI](https://github.com/JenjohnsJohn/dynamic_localization/actions/workflows/ci.yml/badge.svg)](https://github.com/JenjohnsJohn/dynamic_localization/actions/workflows/ci.yml)
+[![pub package](https://img.shields.io/pub/v/dynamic_localization.svg)](https://pub.dev/packages/dynamic_localization)
 
 Translations that can change while the app runs. Ship the messages with the app, replace single texts
 later from a server, and be sure that a broken download cannot take a screen down: every incoming
 message is checked before it replaces the one that works. Pure Dart, no dependencies, no Flutter.
 
-> Status: 0.4.0, not on pub.dev yet.
+> Status: published on [pub.dev](https://pub.dev/packages/dynamic_localization). The API may still change before 1.0.
 
 ## Example
 
@@ -79,14 +80,8 @@ Versions live in memory, like the updates themselves. Keeping both across a rest
 
 ## Install
 
-Until the package is on pub.dev, depend on the repository:
-
-```yaml
-dependencies:
-  dynamic_localization:
-    git:
-      url: https://github.com/JenjohnsJohn/dynamic_localization.git
-      ref: main
+```sh
+dart pub add dynamic_localization
 ```
 
 ## Messages
