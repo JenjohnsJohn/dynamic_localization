@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'pattern.dart';
 import 'plural.dart';
+import 'store.dart';
 
 /// What [Localizer.update] did with the messages it was given.
 class UpdateReport {
@@ -9,6 +10,7 @@ class UpdateReport {
     required this.applied,
     required this.rejected,
     this.version,
+    this.saveError,
   });
 
   /// Keys whose message was replaced or added.
@@ -21,12 +23,40 @@ class UpdateReport {
   /// came without one or a rejection kept it from being recorded.
   final String? version;
 
+  /// What the store threw when this update was saved, or null when it was
+  /// saved or there is no store. The update is applied in memory either way;
+  /// the next update that saves writes the whole state again.
+  final Object? saveError;
+
   bool get hasRejections => rejected.isNotEmpty;
 
   @override
   String toString() =>
       'UpdateReport(applied: ${applied.length}, rejected: $rejected'
-      '${version == null ? '' : ', version: $version'})';
+      '${version == null ? '' : ', version: $version'}'
+      '${saveError == null ? '' : ', saveError: $saveError'})';
+}
+
+/// What a [Localizer] did with the saved updates when it was created.
+class RestoreReport {
+  const RestoreReport({this.locales = const {}, this.error});
+
+  /// One report per saved locale: the keys that are in use again, the keys
+  /// that no longer pass the checks, and the version that was taken over.
+  final Map<String, UpdateReport> locales;
+
+  /// What the store threw when it was read, or null. With an error nothing
+  /// was restored and the `Localizer` runs on the shipped messages.
+  final Object? error;
+
+  /// Whether the store could not be read or a saved message was skipped.
+  bool get hasProblems =>
+      error != null || locales.values.any((report) => report.hasRejections);
+
+  @override
+  String toString() =>
+      'RestoreReport(locales: $locales'
+      '${error == null ? '' : ', error: $error'})';
 }
 
 /// Looks up messages for a locale and lets them be replaced at runtime.
@@ -43,6 +73,12 @@ class Localizer {
   ///
   /// [versions] says which version of its messages each locale starts with,
   /// for example the one the shipped files were exported at. See [versionOf].
+  ///
+  /// [store] keeps applied updates and their versions across a restart. What
+  /// it has saved is applied here, over [messages], with the checks of
+  /// [update]: a saved message that no longer passes is skipped, and nothing
+  /// the store holds or throws makes the constructor throw. [restored] says
+  /// what happened. A saved version replaces the one in [versions].
   Localizer({
     required String locale,
     String fallbackLocale = 'en',
@@ -50,8 +86,10 @@ class Localizer {
     Map<String, PluralRule> pluralRules = const {},
     Map<String, PluralRule> ordinalRules = const {},
     Map<String, String> versions = const {},
+    UpdateStore? store,
     this.onMissing,
-  }) : _locale = _normalise(locale),
+  }) : _store = store,
+       _locale = _normalise(locale),
        fallbackLocale = _normalise(fallbackLocale),
        _pluralRules = {
          for (final MapEntry(:key, :value) in pluralRules.entries)
@@ -77,6 +115,7 @@ class Localizer {
       }
       _versions[_normalise(locale)] = version;
     });
+    _restored = _restore();
   }
 
   final String fallbackLocale;
@@ -88,6 +127,10 @@ class Localizer {
   final Map<String, PluralRule> _ordinalRules;
   final Map<String, Map<String, Pattern>> _messages = {};
   final Map<String, String> _versions = {};
+  final UpdateStore? _store;
+  final Map<String, Map<String, String>> _applied = {};
+  final Map<String, String> _appliedVersions = {};
+  late final RestoreReport _restored;
   final StreamController<void> _changes = StreamController.broadcast();
   String _locale;
 
@@ -141,6 +184,10 @@ class Localizer {
   /// get back only what changed. Not modifiable.
   Map<String, String> get versions => Map.unmodifiable(_versions);
 
+  /// What happened to the saved updates when this `Localizer` was created.
+  /// Empty without a store and when nothing was saved.
+  RestoreReport get restored => _restored;
+
   /// Replaces or adds messages of [locale], for example after a download.
   ///
   /// Each message is checked on its own and the others still apply:
@@ -153,10 +200,23 @@ class Localizer {
   /// rejection the locale is not at that version, and the next request
   /// should still ask from the old one. An update without messages records
   /// it too ("nothing changed up to here"). An empty version is ignored.
+  ///
+  /// With a store, every update that applied a message or recorded a version
+  /// is saved, together with all earlier ones. When saving fails the update
+  /// still applies and [UpdateReport.saveError] holds what the store threw.
   UpdateReport update(
     String locale,
     Map<String, Object?> messages, {
     String? version,
+  }) => _apply(locale, messages, version, live: true);
+
+  /// The work of [update]. A restore is not [live]: it is neither saved
+  /// again nor announced on [changes].
+  UpdateReport _apply(
+    String locale,
+    Map<String, Object?> messages,
+    String? version, {
+    required bool live,
   }) {
     final target = _normalise(locale);
     final reference = _messages[fallbackLocale] ?? const {};
@@ -171,6 +231,7 @@ class Localizer {
     }
 
     final accepted = <String, Pattern>{};
+    final sources = <String, String>{};
     flat.forEach((key, source) {
       final Pattern pattern;
       try {
@@ -189,23 +250,73 @@ class Localizer {
         return;
       }
       accepted[key] = pattern;
+      sources[key] = source;
       applied.add(key);
     });
 
     if (accepted.isNotEmpty) {
       _messages.putIfAbsent(target, () => {}).addAll(accepted);
-      _changes.add(null);
+      _applied.putIfAbsent(target, () => {}).addAll(sources);
+      if (live) _changes.add(null);
     }
     String? recorded;
     if (version != null && version.trim().isNotEmpty && rejected.isEmpty) {
-      _versions[target] = recorded = version;
+      _versions[target] = _appliedVersions[target] = recorded = version;
+    }
+    Object? saveError;
+    final store = _store;
+    if (live && store != null && (accepted.isNotEmpty || recorded != null)) {
+      try {
+        store.save(_snapshot());
+      } catch (error) {
+        saveError = error;
+      }
     }
     return UpdateReport(
       applied: applied,
       rejected: rejected,
       version: recorded,
+      saveError: saveError,
     );
   }
+
+  /// Applies what the store has. The fallback locale goes first, because the
+  /// other locales are checked against it.
+  RestoreReport _restore() {
+    final store = _store;
+    if (store == null) return const RestoreReport();
+    final saved = <String, SavedLocale>{};
+    try {
+      store.load().locales.forEach((locale, entry) {
+        saved[_normalise(locale)] = entry;
+      });
+    } catch (error) {
+      return RestoreReport(error: error);
+    }
+    final reports = <String, UpdateReport>{};
+    for (final locale in [
+      if (saved.containsKey(fallbackLocale)) fallbackLocale,
+      ...saved.keys.where((locale) => locale != fallbackLocale),
+    ]) {
+      final entry = saved[locale]!;
+      reports[locale] = _apply(
+        locale,
+        entry.messages,
+        entry.version,
+        live: false,
+      );
+    }
+    return RestoreReport(locales: Map.unmodifiable(reports));
+  }
+
+  /// Everything updates applied so far, copied for the store.
+  SavedUpdates _snapshot() => SavedUpdates({
+    for (final locale in {..._applied.keys, ..._appliedVersions.keys})
+      locale: SavedLocale(
+        messages: {...?_applied[locale]},
+        version: _appliedVersions[locale],
+      ),
+  });
 
   /// Keys of the fallback locale that [locale] and its parents do not have.
   Set<String> missingKeys(String locale) {
