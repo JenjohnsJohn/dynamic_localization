@@ -6,7 +6,7 @@ Translations that can change while the app runs. Ship the messages with the app,
 later from a server, and be sure that a broken download cannot take a screen down: every incoming
 message is checked before it replaces the one that works. Pure Dart, no dependencies, no Flutter.
 
-> Status: 0.1.0, not on pub.dev yet.
+> Status: 0.2.0, not on pub.dev yet.
 
 ## Example
 
@@ -74,6 +74,7 @@ dependencies:
 | --- | --- |
 | `Hello {name}` | An argument. |
 | `{n, plural, =0{none} one{# file} other{# files}}` | Chosen by number: an exact `=n` case first, then the plural category of the language, then `other`. `#` is the number. |
+| `{n, plural, offset:1 =1{{who}} one{{who} and one other} other{{who} and # others}}` | `offset:` is taken off the number before the category is chosen and before `#` is written; exact `=n` cases still compare the number itself. With `n` = 3: "Mia and 2 others". |
 | `{role, select, admin{...} other{...}}` | Chosen by text. |
 | `'{'`, `'}'`, `'#'`, `''` | Literal braces, `#` and apostrophe. An apostrophe inside a word needs no quoting; one directly before `{` does (`l''{name}`). |
 
@@ -114,10 +115,10 @@ StreamBuilder<void>(
 - **The plural rule comes from the locale the message was found in.** A Polish user who sees an
   English fallback text gets English plural forms for it.
 
-## Limits of 0.1.0
+## Limits of 0.2.0
 
 - Numbers and dates are written with `toString()`; there is no number, date or currency formatting.
-- No `selectordinal` and no `offset:` in plurals.
+- No `selectordinal`.
 - Plural rules cover whole numbers exactly; fractions follow the simplified rules in the API docs.
 - Locale matching is by prefix (`de-AT`, then `de`); there is no script or region inference.
 
