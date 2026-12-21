@@ -2,4 +2,4 @@
 library;
 
 export 'src/localizer.dart' show Localizer, UpdateReport;
-export 'src/plural.dart' show PluralRule, pluralRuleFor;
+export 'src/plural.dart' show PluralRule, ordinalRuleFor, pluralRuleFor;
