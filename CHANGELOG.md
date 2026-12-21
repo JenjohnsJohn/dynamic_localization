@@ -1,3 +1,18 @@
+## 0.5.0 - 2026-12-21
+
+- A store, so applied updates and their versions survive a restart: `Localizer(store: ...)`.
+  `UpdateStore` is the interface (`load` and `save`), `MemoryUpdateStore` keeps the state in
+  memory, and `FileUpdateStore` in `package:dynamic_localization/file_store.dart` keeps it in one
+  JSON file that is written to a temporary file and renamed. The main library still has no
+  `dart:io` and runs on the web.
+- On start the saved updates are applied over the shipped messages with the checks of `update`.
+  A saved message that no longer passes is skipped, and a store that cannot be read counts as
+  empty. Neither throws; `Localizer.restored` (a `RestoreReport`) says what happened.
+- Every update that applied a message or recorded a version is saved, as the whole state. When
+  saving fails the update still applies and `UpdateReport.saveError` holds the error.
+- `SavedUpdates` and `SavedLocale` are the saved state, with `toJson` and `fromJson` for the wire
+  format (`format: 1`). A version the app ships with is not saved; a saved version replaces it.
+
 ## 0.4.1
 
 - Docs: the README says the package is on pub.dev and installs it with
