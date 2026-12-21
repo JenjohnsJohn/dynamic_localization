@@ -145,7 +145,7 @@ StreamBuilder<void>(
   rule is the common case. For positions a wrong guess would print "2nd" forms into a language
   that has none, so the default is the single form `other`.
 
-## Limits of 0.4.0
+## Limits
 
 - Numbers and dates are written with `toString()`; there is no number, date or currency formatting.
 - Plural rules cover whole numbers exactly; fractions follow the simplified rules in the API docs.
