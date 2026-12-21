@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:dynamic_localization/dynamic_localization.dart';
+import 'package:dynamic_localization/file_store.dart';
 
 void main() {
   // The messages the app ships with.
@@ -60,4 +63,46 @@ void main() {
     'cart.checkout': 'Jetzt zur Kasse',
   }, version: '2026-12-21');
   print('versions to send with the next request: ${l10n.versions}');
+
+  restart();
+}
+
+/// With a store, applied updates and their versions survive a restart.
+void restart() {
+  const shipped = {
+    'en': {'greeting': 'Hello {name}!', 'checkout': 'Check out'},
+    'de': {'greeting': 'Hallo {name}!'},
+  };
+  // An app would use its documents or support directory.
+  final directory = Directory.systemTemp.createTempSync('l10n_example_');
+  final file = File('${directory.path}/translations.json');
+
+  final first = Localizer(
+    locale: 'de',
+    messages: shipped,
+    store: FileUpdateStore(file),
+  );
+  final report = first.update('de', {'checkout': 'Zur Kasse'}, version: '7');
+  print('saved: ${report.saveError == null}');
+
+  // The next start: the saved update is applied over the shipped messages.
+  final second = Localizer(
+    locale: 'de',
+    messages: shipped,
+    store: FileUpdateStore(file),
+  );
+  print('after a restart: ${second.t('checkout')}, ${second.versions}');
+  print('restored: ${second.restored.locales}');
+
+  // A damaged file is reported, and the app runs on the shipped messages.
+  file.writeAsStringSync('{"format": 1, "loc');
+  final third = Localizer(
+    locale: 'de',
+    messages: shipped,
+    store: FileUpdateStore(file),
+  );
+  print('damaged file reported: ${third.restored.error is FormatException}');
+  print('shipped text again: ${third.t('checkout')}');
+
+  directory.deleteSync(recursive: true);
 }
