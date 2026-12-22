@@ -31,19 +31,21 @@ still shows the problem is better.
 
 ## Adding a rule for a language
 
-Plural rules ("how many") and ordinal rules ("which position") are two tables in
-`lib/src/plural.dart`, `_rules` and `_ordinalRules`, keyed by language code.
+Plural rules ("how many") are in `lib/src/cardinal_rules.dart`, one function per group of
+languages that share a rule, and the table `_groups` that names the languages. Ordinal rules
+("which position") are the table `_ordinalRules` in `lib/src/plural.dart`. Both follow CLDR 49.
 
-1. Take the rule from the CLDR "Language Plural Rules" chart and say in the pull request which
-   version of the chart you read. Cardinal and ordinal rules of one language usually differ.
-2. Write it as a function that returns `zero`, `one`, `two`, `few`, `many` or `other`. Languages
-   that share a rule share the function (`_eastSlavic`, `_czech`).
-3. Say in the doc comment of `pluralRuleFor` or `ordinalRuleFor` what the rule does with numbers it
-   does not cover exactly. The built-in rules are exact for whole numbers; fractions are simplified
-   and the docs say how.
-4. Add a test next to the existing ones in `test/pattern_test.dart` with the numbers where the
-   category changes (for Polish: 1, 2, 4, 5, 12, 22, 25).
-5. Add the language to the lists in the README and a line to `CHANGELOG.md`.
+1. Take the rule from `common/supplemental/plurals.xml` or `ordinals.xml` of the CLDR release and
+   say in the pull request which release you read. Cardinal and ordinal rules of one language
+   usually differ.
+2. Write it as a function that returns `zero`, `one`, `two`, `few`, `many` or `other`. A cardinal
+   rule gets the number as `Operands` (`i`, `v`, `f`, named as in CLDR); languages that share a
+   rule share the function (`_eastSlavic`, `_czech`).
+3. Add a test with the numbers where the category changes (for Polish: 1, 2, 4, 5, 12, 22, 25),
+   and one fraction: `test/cardinal_rules_test.dart` for plurals, `test/pattern_test.dart` for
+   positions.
+4. When a new CLDR release changes a rule, change the function, say so in `CHANGELOG.md` under
+   "Changed", and update the release number in the README and the doc comments.
 
 A language whose positions all look the same (`1.`, `2.`) needs no ordinal rule: `other` is the
 default.
