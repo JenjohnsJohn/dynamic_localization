@@ -8,7 +8,20 @@
 - A message in one of these languages that has only an `other` case reads as before. A case such
   as `one{...}` in a Spanish or Catalan message, which was never chosen until now, is chosen
   where the rule says so.
-- A rule passed to `Localizer(ordinalRules: ...)` still comes first.
+- Plural rules for every language in the cardinal table of CLDR 49, 225 language codes; 22 were
+  built in before. New are, among others, Spanish, Italian, Portuguese, Catalan, Danish,
+  Romanian, Bulgarian, Croatian, Serbian, Slovenian, Lithuanian, Latvian, Estonian, Hebrew, Hindi,
+  Bengali, Persian, Irish and Welsh. Until now these languages got the English rule.
+- `pluralRuleFor` takes a locale as well as a language. European Portuguese (`pt-PT`), where 0 is
+  not `one`, has its own rule, and a `Localizer` with the locale `pt-PT` uses it.
+- Changed, because CLDR 49 says so: in French a whole number of millions is `many`, and in
+  Vietnamese everything from 0 to 1 is `one`. A message without that case shows `other`, as
+  before.
+- A fraction is read the way Dart prints it (1.5 has one digit after the point). The built-in
+  languages of 0.5.0 give the same category for fractions as before; the sign of a number is now
+  ignored in every language, so -1 is `one` in English and French.
+- A rule passed to `Localizer(pluralRules: ...)` or `Localizer(ordinalRules: ...)` still comes
+  first.
 
 ## 0.5.0 - 2026-12-21
 
