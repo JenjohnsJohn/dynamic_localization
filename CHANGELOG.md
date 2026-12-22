@@ -1,3 +1,15 @@
+## 0.6.0 - 2026-12-22
+
+- Ordinal rules for every language that has more than one form in CLDR 49, 44 language codes in
+  all. New are Spanish, Catalan, Romanian, Bulgarian, Macedonian, Belarusian, Albanian, Georgian,
+  Kazakh, Azerbaijani, Turkmen, Afrikaans, Hindi, Gujarati, Marathi, Konkani, Bengali, Assamese,
+  Odia, Nepali, Welsh, Scottish Gaelic, Irish, Cornish, Malay, Filipino, Armenian, Lao, Baluchi,
+  Anii, Ladin, Ligurian, Sardinian, Sicilian and Venetian. The README has the table of forms.
+- A message in one of these languages that has only an `other` case reads as before. A case such
+  as `one{...}` in a Spanish or Catalan message, which was never chosen until now, is chosen
+  where the rule says so.
+- A rule passed to `Localizer(ordinalRules: ...)` still comes first.
+
 ## 0.5.0 - 2026-12-21
 
 - A store, so applied updates and their versions survive a restart: `Localizer(store: ...)`.

@@ -146,9 +146,25 @@ Turkish, Ukrainian, Vietnamese and Chinese. For another language pass your own:
 
 Positions (`selectordinal`) have their own rules, and most languages need none: German, Dutch,
 Polish or Japanese write every position the same way, so `{n, selectordinal, other{#.}}` is the
-whole message. Rules with more than one form are built in for English, French, Hungarian, Italian,
-Swedish, Ukrainian and Vietnamese; a language that is not built in has the single form `other`.
-Pass your own with `Localizer(ordinalRules: {'ca': (n) => ...})`.
+whole message. Every language that has more than one form in CLDR 49 is built in:
+
+| Forms besides `other` | Languages |
+| --- | --- |
+| `one` | French, Romanian, Malay, Irish, Armenian, Lao, Filipino, Vietnamese (`fr ro mo ms ga hy lo fil tl vi bal`), Hungarian, Nepali, Spanish, Swedish |
+| `few` | Afrikaans, Belarusian, Turkmen, Ukrainian |
+| `many` | Italian, Kazakh, Ladin, Ligurian, Sardinian, Sicilian, Venetian |
+| `one`, `many` | Albanian, Cornish, Georgian |
+| `one`, `two`, `few` | Bulgarian, Catalan, English, Konkani, Marathi, Scottish Gaelic |
+| `one`, `two`, `many` | Macedonian |
+| `one`, `few`, `many` | Azerbaijani |
+| `zero`, `one`, `few` | Anii |
+| `one`, `two`, `few`, `many` | Assamese, Bengali, Gujarati, Hindi, Odia |
+| `zero`, `one`, `two`, `few`, `many` | Welsh |
+
+A language that is not in the table has the single form `other`. In Spanish `one` covers the
+positions written with *-er* before a masculine noun (1.er, 3.er, 21.er, but 11.º), so
+`{n, selectordinal, one{#.er} other{#.º}} puesto` gives "3.er puesto" and "2.º puesto". Pass your
+own rule for a language or a locale with `Localizer(ordinalRules: {'es-mx': (n) => ...})`.
 
 ## In a Flutter app
 
