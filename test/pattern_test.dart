@@ -438,6 +438,288 @@ void main() {
       expect(of('vi', [1, 2]), {1: 'one', 2: 'other'});
     });
 
+    test('Spanish', () {
+      expect(of('es', [1, 2, 3, 11, 13, 21, 23, 111, 113]), {
+        1: 'one',
+        2: 'other',
+        3: 'one',
+        11: 'other',
+        13: 'one',
+        21: 'one',
+        23: 'one',
+        111: 'other',
+        113: 'one',
+      });
+    });
+
+    test('Catalan', () {
+      expect(of('ca', [1, 2, 3, 4, 5, 11, 21]), {
+        1: 'one',
+        2: 'two',
+        3: 'one',
+        4: 'few',
+        5: 'other',
+        11: 'other',
+        21: 'other',
+      });
+    });
+
+    test('languages where only the first position differs', () {
+      for (final language in ['ro', 'ms', 'ga', 'hy', 'lo', 'fil', 'tl']) {
+        expect(of(language, [0, 1, 2, 11, 21, 101]), {
+          0: 'other',
+          1: 'one',
+          2: 'other',
+          11: 'other',
+          21: 'other',
+          101: 'other',
+        }, reason: language);
+      }
+    });
+
+    test('Bulgarian and Macedonian', () {
+      expect(of('bg', [1, 2, 3, 4, 5, 11, 12, 13, 14, 21, 24]), {
+        1: 'one',
+        2: 'two',
+        3: 'few',
+        4: 'few',
+        5: 'other',
+        11: 'other',
+        12: 'other',
+        13: 'other',
+        14: 'other',
+        21: 'one',
+        24: 'few',
+      });
+      expect(of('mk', [1, 2, 3, 7, 8, 11, 12, 17, 18, 27, 102]), {
+        1: 'one',
+        2: 'two',
+        3: 'other',
+        7: 'many',
+        8: 'many',
+        11: 'other',
+        12: 'other',
+        17: 'other',
+        18: 'other',
+        27: 'many',
+        102: 'two',
+      });
+    });
+
+    test('Belarusian, Afrikaans and Albanian', () {
+      expect(of('be', [1, 2, 3, 12, 13, 22, 23]), {
+        1: 'other',
+        2: 'few',
+        3: 'few',
+        12: 'other',
+        13: 'other',
+        22: 'few',
+        23: 'few',
+      });
+      expect(of('af', [1, 2, 19, 20, 101, 102, 119, 120]), {
+        1: 'other',
+        2: 'few',
+        19: 'few',
+        20: 'other',
+        101: 'other',
+        102: 'few',
+        119: 'few',
+        120: 'other',
+      });
+      expect(of('sq', [1, 4, 14, 24, 11]), {
+        1: 'one',
+        4: 'many',
+        14: 'other',
+        24: 'many',
+        11: 'other',
+      });
+    });
+
+    test('Georgian, Kazakh, Turkmen and Azerbaijani', () {
+      expect(of('ka', [0, 1, 2, 20, 21, 40, 41, 101, 102, 180]), {
+        0: 'many',
+        1: 'one',
+        2: 'many',
+        20: 'many',
+        21: 'other',
+        40: 'many',
+        41: 'other',
+        101: 'other',
+        102: 'many',
+        180: 'many',
+      });
+      expect(of('kk', [0, 6, 9, 10, 11, 20, 100, 101]), {
+        0: 'other',
+        6: 'many',
+        9: 'many',
+        10: 'many',
+        11: 'other',
+        20: 'many',
+        100: 'many',
+        101: 'other',
+      });
+      expect(of('tk', [6, 9, 10, 16, 20, 30]), {
+        6: 'few',
+        9: 'few',
+        10: 'few',
+        16: 'few',
+        20: 'other',
+        30: 'other',
+      });
+      expect(of('az', [0, 1, 3, 6, 9, 10, 20, 40, 100, 1000, 1100]), {
+        0: 'many',
+        1: 'one',
+        3: 'few',
+        6: 'many',
+        9: 'other',
+        10: 'other',
+        20: 'one',
+        40: 'many',
+        100: 'few',
+        1000: 'other',
+        1100: 'few',
+      });
+    });
+
+    test('Hindi, Gujarati, Marathi, Bengali, Assamese, Odia, Nepali', () {
+      for (final language in ['hi', 'gu']) {
+        expect(of(language, [1, 2, 3, 4, 5, 6, 7, 11]), {
+          1: 'one',
+          2: 'two',
+          3: 'two',
+          4: 'few',
+          5: 'other',
+          6: 'many',
+          7: 'other',
+          11: 'other',
+        }, reason: language);
+      }
+      expect(of('mr', [1, 2, 3, 4, 5, 6]), {
+        1: 'one',
+        2: 'two',
+        3: 'two',
+        4: 'few',
+        5: 'other',
+        6: 'other',
+      });
+      for (final language in ['bn', 'as']) {
+        expect(of(language, [1, 2, 4, 5, 6, 9, 10, 11]), {
+          1: 'one',
+          2: 'two',
+          4: 'few',
+          5: 'one',
+          6: 'many',
+          9: 'one',
+          10: 'one',
+          11: 'other',
+        }, reason: language);
+      }
+      expect(of('or', [1, 5, 6, 9, 10]), {
+        1: 'one',
+        5: 'one',
+        6: 'many',
+        9: 'one',
+        10: 'other',
+      });
+      expect(of('ne', [0, 1, 4, 5, 11]), {
+        0: 'other',
+        1: 'one',
+        4: 'one',
+        5: 'other',
+        11: 'other',
+      });
+    });
+
+    test('Welsh, Scottish Gaelic and Cornish', () {
+      expect(of('cy', [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 17]), {
+        0: 'zero',
+        1: 'one',
+        2: 'two',
+        3: 'few',
+        4: 'few',
+        5: 'many',
+        6: 'many',
+        7: 'zero',
+        9: 'zero',
+        10: 'other',
+        17: 'other',
+      });
+      expect(of('gd', [1, 2, 3, 4, 11, 12, 13, 21]), {
+        1: 'one',
+        2: 'two',
+        3: 'few',
+        4: 'other',
+        11: 'one',
+        12: 'two',
+        13: 'few',
+        21: 'other',
+      });
+      expect(of('kw', [1, 4, 5, 6, 21, 24, 25, 84, 85, 101, 105, 124]), {
+        1: 'one',
+        4: 'one',
+        5: 'many',
+        6: 'other',
+        21: 'one',
+        24: 'one',
+        25: 'other',
+        84: 'one',
+        85: 'other',
+        101: 'one',
+        105: 'many',
+        124: 'one',
+      });
+    });
+
+    test('Ligurian and Sicilian count the eighties, Italian does not', () {
+      for (final language in ['lij', 'scn']) {
+        expect(of(language, [8, 11, 80, 85, 89, 90, 800, 850, 900]), {
+          8: 'many',
+          11: 'many',
+          80: 'many',
+          85: 'many',
+          89: 'many',
+          90: 'other',
+          800: 'many',
+          850: 'many',
+          900: 'other',
+        }, reason: language);
+      }
+      for (final language in ['sc', 'vec', 'lld']) {
+        expect(of(language, [8, 80, 85, 800, 850]), {
+          8: 'many',
+          80: 'many',
+          85: 'other',
+          800: 'many',
+          850: 'other',
+        }, reason: language);
+      }
+    });
+
+    test('Anii has a form for zero', () {
+      expect(of('blo', [0, 1, 2, 6, 7]), {
+        0: 'zero',
+        1: 'one',
+        2: 'few',
+        6: 'few',
+        7: 'other',
+      });
+    });
+
+    test('a fraction or a negative number is other in every language', () {
+      for (final language in ['es', 'ca', 'cy', 'ka', 'az', 'hi']) {
+        expect(ordinalRuleFor(language)(1.5), 'other', reason: language);
+        expect(ordinalRuleFor(language)(-1), 'other', reason: language);
+      }
+    });
+
+    test('a Spanish message writes 1.er and 3.er, and 2.º', () {
+      const puesto = '{n, selectordinal, one{#.er} other{#.º}} puesto';
+      expect(format(puesto, {'n': 1}, 'es'), '1.er puesto');
+      expect(format(puesto, {'n': 2}, 'es'), '2.º puesto');
+      expect(format(puesto, {'n': 3}, 'es'), '3.er puesto');
+      expect(format(puesto, {'n': 11}, 'es'), '11.º puesto');
+    });
+
     test('every other language has one form', () {
       for (final language in ['de', 'nl', 'pl', 'ru', 'ja', 'xx']) {
         expect(of(language, [1, 2, 3]).values.toSet(), {'other'});
