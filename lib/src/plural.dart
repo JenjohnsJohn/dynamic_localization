@@ -1,15 +1,30 @@
+import 'cardinal_rules.dart';
+
 /// Returns the plural category of [n]: `zero`, `one`, `two`, `few`, `many`
 /// or `other`.
 typedef PluralRule = String Function(num n);
 
-/// The built-in rule for a language code such as `de` or `pl`.
+/// The built-in rule for a language code such as `de` or `pl`, or for a
+/// locale such as `pt-PT`.
 ///
-/// The rules follow the CLDR cardinal rules for whole numbers. A number with
-/// a fraction is `other`, except in French, where everything below 2 is
-/// `one`, and in Czech and Slovak, where it is `many`. A language that is not
-/// built in gets the English rule; pass your own rule to `Localizer` for it.
-PluralRule pluralRuleFor(String language) =>
-    _rules[language.toLowerCase()] ?? _oneOther;
+/// The rules are the cardinal rules of CLDR 49 for every language in its
+/// table. A locale gets the rule of its language; European Portuguese
+/// (`pt-PT`) is the one locale with a rule of its own. A language that is
+/// not in the table gets the English rule; pass your own rule to `Localizer`
+/// for it.
+///
+/// A number with a fraction is read the way Dart prints it: `1.5` has one
+/// digit after the point and `1.0` is the whole number 1. A Dart number
+/// cannot carry the zeros of "1.50", so format such a number yourself and
+/// choose the case with `select` when the zeros matter. The sign is ignored.
+PluralRule pluralRuleFor(String language) {
+  final code = language.toLowerCase().replaceAll('_', '-');
+  final rule =
+      cardinalRules[code] ??
+      cardinalRules[code.split('-').first] ??
+      cardinalRules['en']!;
+  return (n) => rule(Operands.of(n));
+}
 
 /// The built-in rule for positions (1st, 2nd, 3rd) in a language, used by
 /// `selectordinal`.
@@ -28,50 +43,7 @@ PluralRule ordinalRuleFor(String language) =>
 
 bool _whole(num n) => n == n.truncate();
 
-String _oneOther(num n) => n == 1 ? 'one' : 'other';
-
 String _other(num n) => 'other';
-
-String _french(num n) => n >= 0 && n < 2 ? 'one' : 'other';
-
-String _eastSlavic(num n) {
-  if (!_whole(n)) return 'other';
-  final i = n.abs().toInt();
-  if (i % 10 == 1 && i % 100 != 11) return 'one';
-  if (i % 10 >= 2 && i % 10 <= 4 && (i % 100 < 12 || i % 100 > 14)) {
-    return 'few';
-  }
-  return 'many';
-}
-
-String _polish(num n) {
-  if (!_whole(n)) return 'other';
-  final i = n.abs().toInt();
-  if (i == 1) return 'one';
-  if (i % 10 >= 2 && i % 10 <= 4 && (i % 100 < 12 || i % 100 > 14)) {
-    return 'few';
-  }
-  return 'many';
-}
-
-String _czech(num n) {
-  if (!_whole(n)) return 'many';
-  final i = n.abs().toInt();
-  if (i == 1) return 'one';
-  if (i >= 2 && i <= 4) return 'few';
-  return 'other';
-}
-
-String _arabic(num n) {
-  if (!_whole(n)) return 'other';
-  final i = n.abs().toInt();
-  if (i == 0) return 'zero';
-  if (i == 1) return 'one';
-  if (i == 2) return 'two';
-  if (i % 100 >= 3 && i % 100 <= 10) return 'few';
-  if (i % 100 >= 11) return 'many';
-  return 'other';
-}
 
 /// Wraps an ordinal rule so that it only sees whole numbers from zero up.
 PluralRule _position(String Function(int i) rule) =>
@@ -265,29 +237,4 @@ final _ordinalRules = <String, PluralRule>{
       _ => 'other',
     },
   ),
-};
-
-const _rules = <String, PluralRule>{
-  'en': _oneOther,
-  'de': _oneOther,
-  'nl': _oneOther,
-  'sv': _oneOther,
-  'nb': _oneOther,
-  'fi': _oneOther,
-  'el': _oneOther,
-  'hu': _oneOther,
-  'tr': _oneOther,
-  'fr': _french,
-  'ru': _eastSlavic,
-  'uk': _eastSlavic,
-  'pl': _polish,
-  'cs': _czech,
-  'sk': _czech,
-  'ar': _arabic,
-  'ja': _other,
-  'zh': _other,
-  'ko': _other,
-  'vi': _other,
-  'th': _other,
-  'id': _other,
 };
