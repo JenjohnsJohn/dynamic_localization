@@ -334,7 +334,7 @@ class Localizer {
     final language = locale.split('-').first;
     return _pluralRules[locale] ??
         _pluralRules[language] ??
-        pluralRuleFor(language);
+        pluralRuleFor(locale);
   }
 
   PluralRule _ordinalRuleFor(String locale) {

@@ -139,10 +139,27 @@ dart pub add dynamic_localization
 `plural`, `selectordinal` and `select` need an `other` case and can be nested. Messages are given as maps, one per
 locale; nested maps become dotted keys (`cart.items`).
 
-Plural categories are built in for Arabic, Czech, Dutch, English, Finnish, French, German, Greek,
-Hungarian, Indonesian, Japanese, Korean, Norwegian Bokmål, Polish, Russian, Slovak, Swedish, Thai,
-Turkish, Ukrainian, Vietnamese and Chinese. For another language pass your own:
-`Localizer(pluralRules: {'lt': (n) => ...})`.
+Plural categories follow the cardinal rules of CLDR 49 for every language in its table, 225
+language codes. A locale uses the rule of its language (`de-AT` counts like `de`); European
+Portuguese (`pt-PT`) is the one locale with a rule of its own. Some rules that are easy to get
+wrong by hand:
+
+| Language | Categories | Worth knowing |
+| --- | --- | --- |
+| French, Portuguese | `one`, `many`, `other` | 0 and 1.5 are `one`; a whole number of millions is `many` ("1 000 000 de jours") |
+| Spanish, Italian, Catalan, `pt-PT` | `one`, `many`, `other` | only 1 is `one`; millions are `many` |
+| Hindi, Bengali, Persian, Vietnamese | `one`, `other` | 0 is `one` too |
+| Polish, Russian, Ukrainian, Belarusian | `one`, `few`, `many`, `other` | 22 is `few`, 12 and 25 are `many` |
+| Lithuanian | `one`, `few`, `many`, `other` | 21 is `one`, 11 to 19 are `other`, a fraction is `many` |
+| Romanian | `one`, `few`, `other` | 0, 2 to 19 and 101 to 119 are `few` |
+| Slovenian, Hebrew | `one`, `two`, ... | a form for exactly two |
+| Arabic, Welsh | all six | |
+
+A message only needs the cases its text differs in: a French message with `one` and `other` shows
+`other` for a million. A number with a fraction is read the way Dart prints it, so 1.5 has one
+digit after the point; a Dart number cannot carry the zeros of "1.50". For a language CLDR does
+not list, or to count differently, pass your own rule:
+`Localizer(pluralRules: {'tlh': (n) => ...})`.
 
 Positions (`selectordinal`) have their own rules, and most languages need none: German, Dutch,
 Polish or Japanese write every position the same way, so `{n, selectordinal, other{#.}}` is the
@@ -210,7 +227,7 @@ StreamBuilder<void>(
 ## Limits
 
 - Numbers and dates are written with `toString()`; there is no number, date or currency formatting.
-- Plural rules cover whole numbers exactly; fractions follow the simplified rules in the API docs.
+- Plural rules follow CLDR 49 (225 language codes). A fraction is read as Dart prints it: 1.50 counts as 1.5, and compact forms such as "1M" do not exist.
 - Ordinal rules follow CLDR 49 (44 language codes, see the table above); a position that is a fraction or below zero is `other`.
 - Locale matching is by prefix (`de-AT`, then `de`); there is no script or region inference.
 - Without a store, updates and versions are kept in memory and are gone after a restart.
