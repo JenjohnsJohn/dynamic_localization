@@ -211,7 +211,7 @@ StreamBuilder<void>(
 
 - Numbers and dates are written with `toString()`; there is no number, date or currency formatting.
 - Plural rules cover whole numbers exactly; fractions follow the simplified rules in the API docs.
-- Ordinal rules are built in for seven languages; a position that is a fraction or below zero is `other`.
+- Ordinal rules follow CLDR 49 (44 language codes, see the table above); a position that is a fraction or below zero is `other`.
 - Locale matching is by prefix (`de-AT`, then `de`); there is no script or region inference.
 - Without a store, updates and versions are kept in memory and are gone after a restart.
 - A store is read once, when the `Localizer` is created, and written synchronously on every update
