@@ -1,0 +1,62 @@
+name: Bug report
+description: A message came out wrong, an update was refused or accepted when it should not have been, or a saved update was lost.
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: dynamic_localization version
+      placeholder: "0.6.0"
+    validations:
+      required: true
+  - type: input
+    id: locales
+    attributes:
+      label: Locale and fallback locale
+      description: As passed to `Localizer`, and the locale the text was looked up in.
+      placeholder: "locale de-AT, fallbackLocale en"
+    validations:
+      required: true
+  - type: dropdown
+    id: origin
+    attributes:
+      label: Where the message came from
+      options:
+        - Shipped with the app (constructor)
+        - update() while the app runs
+        - Restored from a store on start
+    validations:
+      required: true
+  - type: textarea
+    id: message
+    attributes:
+      label: The message and the call
+      description: >-
+        The message source exactly as it is passed in, for the locale in question and for the
+        fallback locale, and the `t` or `update` call with its arguments. For a plural or a
+        position, the numbers that go wrong.
+      render: dart
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: The text `t` returned, or `applied`, `rejected` and `saveError` of the `UpdateReport`, or `Localizer.restored`.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: For a plural or ordinal rule, please name the CLDR version you compared with.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Dart or Flutter version and platform
+      description: Only needed for a problem with the file store.
+      placeholder: "Flutter 3.50, Android 16"
