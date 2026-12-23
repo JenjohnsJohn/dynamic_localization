@@ -284,6 +284,11 @@ built-in rule for the whole numbers up to 20000, some millions and fractions wit
 digits, and it checks the samples the file lists. It prints what differs and ends with exit
 code 1 when something does.
 
+CI does this with the files of CLDR 49: the workflow `CLDR check` fetches the two files from the
+`release-49` tag of [unicode-org/cldr](https://github.com/unicode-org/cldr) and runs the tool
+whenever a rule or the tool changes. The files are not part of this repository. To see what a
+newer release would change, start the workflow by hand with the tag of that release.
+
 ## Licence
 
 [MIT](LICENSE)
