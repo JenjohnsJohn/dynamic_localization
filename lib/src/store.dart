@@ -25,8 +25,10 @@ class SavedLocale {
 /// ```json
 /// {"format": 1, "locales": {"de": {"version": "7", "messages": {"cart.checkout": "Zur Kasse"}}}}
 /// ```
+///
+/// With a [build] there is a `"build"` entry next to `"format"`.
 class SavedUpdates {
-  const SavedUpdates([this.locales = const {}]);
+  const SavedUpdates([this.locales = const {}, this.build]);
 
   /// Reads what [toJson] wrote, after `jsonDecode`.
   ///
@@ -46,6 +48,10 @@ class SavedUpdates {
     final locales = json['locales'];
     if (locales is! Map) {
       throw const FormatException('"locales" is not a JSON object');
+    }
+    final build = json['build'];
+    if (build != null && build is! String) {
+      throw const FormatException('"build" is not text');
     }
     final result = <String, SavedLocale>{};
     locales.forEach((locale, entry) {
@@ -72,7 +78,7 @@ class SavedUpdates {
         version: version as String?,
       );
     });
-    return SavedUpdates(result);
+    return SavedUpdates(result, build as String?);
   }
 
   /// The number [toJson] writes as `format`. It changes when the wire format
@@ -82,6 +88,10 @@ class SavedUpdates {
   /// The saved state per locale (`de`, `de-at`).
   final Map<String, SavedLocale> locales;
 
+  /// The build of the app that saved this, as it was given to
+  /// `Localizer(build: ...)`, or null when the app gave none.
+  final String? build;
+
   /// Whether no locale has a saved message or version.
   bool get isEmpty => locales.values.every(
     (locale) => locale.messages.isEmpty && locale.version == null,
@@ -90,6 +100,7 @@ class SavedUpdates {
   /// Maps, lists and text only, ready for `jsonEncode`.
   Map<String, Object?> toJson() => {
     'format': currentFormat,
+    if (build != null) 'build': build,
     'locales': {
       for (final MapEntry(:key, :value) in locales.entries) key: value.toJson(),
     },

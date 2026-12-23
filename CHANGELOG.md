@@ -1,5 +1,14 @@
 ## 0.7.0
 
+- `Localizer(build: ...)` takes the build of the app, for example its build number. Saved
+  updates are then applied only when the same build saved them; after an app update the app
+  starts with the messages and versions it ships, so a newer shipped text is not covered by an
+  older download. `restored.discarded` lists the locales that were left out and
+  `restored.discardedBuild` the build that saved them. Updates saved without a build are left
+  out too. Without `build` nothing changes.
+- `SavedUpdates` has a `build`, written as `"build"` next to `"format"` in the JSON. A file
+  without it reads as before; an own `UpdateStore` that goes through `toJson` and
+  `SavedUpdates.fromJson` needs no change.
 - `Localizer.revert` takes updates back, so the messages the app was built with are in use
   again. `revert('de')` drops every update of the locale and the version they recorded, for a
   release that ships newer texts than the saved downloads. `revert('de', keys: [...])` takes back

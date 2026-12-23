@@ -39,7 +39,12 @@ class UpdateReport {
 
 /// What a [Localizer] did with the saved updates when it was created.
 class RestoreReport {
-  const RestoreReport({this.locales = const {}, this.error});
+  const RestoreReport({
+    this.locales = const {},
+    this.error,
+    this.discarded = const [],
+    this.discardedBuild,
+  });
 
   /// One report per saved locale: the keys that are in use again, the keys
   /// that no longer pass the checks, and the version that was taken over.
@@ -49,14 +54,28 @@ class RestoreReport {
   /// was restored and the `Localizer` runs on the shipped messages.
   final Object? error;
 
+  /// The locales whose saved updates were left out because another build of
+  /// the app saved them. See `Localizer(build: ...)`. Empty otherwise.
+  final List<String> discarded;
+
+  /// The build that saved what was left out, or null when it was saved
+  /// without one.
+  final String? discardedBuild;
+
   /// Whether the store could not be read or a saved message was skipped.
+  /// Updates left out because of the build are not a problem.
   bool get hasProblems =>
       error != null || locales.values.any((report) => report.hasRejections);
 
   @override
-  String toString() =>
-      'RestoreReport(locales: $locales'
-      '${error == null ? '' : ', error: $error'})';
+  String toString() {
+    final left = discarded.isEmpty
+        ? ''
+        : ', discarded: $discarded'
+              '${discardedBuild == null ? '' : ' of build $discardedBuild'}';
+    return 'RestoreReport(locales: $locales$left'
+        '${error == null ? '' : ', error: $error'})';
+  }
 }
 
 /// What [Localizer.revert] took back.
@@ -103,6 +122,16 @@ class Localizer {
   /// [update]: a saved message that no longer passes is skipped, and nothing
   /// the store holds or throws makes the constructor throw. [restored] says
   /// what happened. A saved version replaces the one in [versions].
+  ///
+  /// [build] names the build of the app, for example its build number. With
+  /// it, saved updates are only applied when the same build saved them.
+  /// Updates of another build, or saved without one, are left out: the app
+  /// starts with the messages and versions it ships, [restored] lists the
+  /// locales in `discarded`, and the next request asks the server from the
+  /// shipped version. The store is not written here; the next update or
+  /// revert that saves replaces what was left out. The build is compared as
+  /// text and never ordered, so going back to an older build starts clean
+  /// as well.
   Localizer({
     required String locale,
     String fallbackLocale = 'en',
@@ -111,8 +140,10 @@ class Localizer {
     Map<String, PluralRule> ordinalRules = const {},
     Map<String, String> versions = const {},
     UpdateStore? store,
+    String? build,
     this.onMissing,
   }) : _store = store,
+       _build = build,
        _locale = _normalise(locale),
        fallbackLocale = _normalise(fallbackLocale),
        _pluralRules = {
@@ -123,6 +154,9 @@ class Localizer {
          for (final MapEntry(:key, :value) in ordinalRules.entries)
            key.toLowerCase(): value,
        } {
+    if (build != null && build.trim().isEmpty) {
+      throw ArgumentError.value(build, 'build', 'Empty');
+    }
     messages.forEach((locale, tree) {
       final table = _messages.putIfAbsent(_normalise(locale), () => {});
       _flatten(tree).forEach((key, source) {
@@ -156,6 +190,7 @@ class Localizer {
   final Map<String, Map<String, Pattern>> _shipped = {};
   final Map<String, String> _shippedVersions = {};
   final UpdateStore? _store;
+  final String? _build;
   final Map<String, Map<String, String>> _applied = {};
   final Map<String, String> _appliedVersions = {};
   late final RestoreReport _restored;
@@ -381,12 +416,26 @@ class Localizer {
     final store = _store;
     if (store == null) return const RestoreReport();
     final saved = <String, SavedLocale>{};
+    final String? savedBuild;
     try {
-      store.load().locales.forEach((locale, entry) {
+      final loaded = store.load();
+      savedBuild = loaded.build;
+      loaded.locales.forEach((locale, entry) {
         saved[_normalise(locale)] = entry;
       });
     } catch (error) {
       return RestoreReport(error: error);
+    }
+    if (_build != null && savedBuild != _build) {
+      final discarded = [
+        for (final MapEntry(:key, :value) in saved.entries)
+          if (value.messages.isNotEmpty || value.version != null) key,
+      ];
+      if (discarded.isEmpty) return const RestoreReport();
+      return RestoreReport(
+        discarded: List.unmodifiable(discarded),
+        discardedBuild: savedBuild,
+      );
     }
     final reports = <String, UpdateReport>{};
     for (final locale in [
@@ -411,7 +460,7 @@ class Localizer {
         messages: {...?_applied[locale]},
         version: _appliedVersions[locale],
       ),
-  });
+  }, _build);
 
   /// Keys of the fallback locale that [locale] and its parents do not have.
   Set<String> missingKeys(String locale) {
