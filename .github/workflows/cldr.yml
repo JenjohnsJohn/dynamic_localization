@@ -1,0 +1,70 @@
+name: CLDR check
+
+# Compares the built-in plural and ordinal rules with the files of a CLDR
+# release. The files are fetched for the run and are not part of the
+# repository.
+
+on:
+  pull_request:
+    paths:
+      - lib/src/cardinal_rules.dart
+      - lib/src/cldr_rule.dart
+      - lib/src/plural.dart
+      - tool/check_cldr.dart
+      - .github/workflows/cldr.yml
+  push:
+    branches: [main]
+    paths:
+      - lib/src/cardinal_rules.dart
+      - lib/src/cldr_rule.dart
+      - lib/src/plural.dart
+      - tool/check_cldr.dart
+      - .github/workflows/cldr.yml
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Tag of the CLDR release to compare with, for example release-49
+        required: true
+        default: release-49
+
+concurrency:
+  group: cldr-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: Built-in rules against CLDR
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # The release the built-in rules follow. A run started by hand can name
+      # another one, to see what it would change.
+      RELEASE: ${{ inputs.release || 'release-49' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+
+      - name: Install dependencies
+        run: dart pub get
+
+      - name: Fetch plurals.xml and ordinals.xml
+        run: |
+          if [[ ! "$RELEASE" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+            echo "Not a tag name: $RELEASE" >&2
+            exit 2
+          fi
+          base="https://raw.githubusercontent.com/unicode-org/cldr/$RELEASE/common/supplemental"
+          mkdir -p "$RUNNER_TEMP/cldr"
+          for file in plurals.xml ordinals.xml; do
+            curl --fail --silent --show-error --location --retry 3 \
+              --output "$RUNNER_TEMP/cldr/$file" "$base/$file"
+          done
+
+      - name: Compare
+        run: dart run tool/check_cldr.dart "$RUNNER_TEMP/cldr/plurals.xml" "$RUNNER_TEMP/cldr/ordinals.xml"
