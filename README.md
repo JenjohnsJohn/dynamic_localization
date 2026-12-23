@@ -119,6 +119,35 @@ report.saveError;      // null, or what the store threw when it was written
   read it before the `Localizer` is created and pass a `MemoryUpdateStore` that starts with it.
 - A version from `Localizer(versions: ...)` is not saved. A saved version replaces it on start.
 
+## Taking updates back
+
+`revert` puts the messages the app was built with back in place:
+
+```dart
+// A release that ships newer German texts than the saved downloads:
+final report = l10n.revert('de');
+report.reverted; // [cart.checkout, greeting]
+report.version;  // 8 - the version that was dropped
+l10n.versionOf('de'); // the version from Localizer(versions: ...), or null
+
+// One downloaded text turned out wrong:
+l10n.revert('de', keys: ['cart.checkout']);
+```
+
+- Without `keys` every update of the locale goes, and with them the version they recorded. The
+  locale is at the version it was shipped with again, so the next request asks the server from
+  there.
+- With `keys` only those messages go back and the version stays. Asking from the old version
+  would bring the same text straight back; this way the key comes again when the server changes
+  it.
+- A key that an update added and the app does not ship has no message in the locale afterwards.
+  It is looked up in the parents and the fallback locale, as before the update.
+- With a store the new state is saved, so the next start does not apply what was taken back.
+  `report.saveError` holds what the store threw, as after an update.
+- `changes` fires once when a message went back. A key no update touched is not in the report.
+- Taking back an update of the fallback locale does not check the other locales again, just as
+  updating it does not. Their saved messages are checked against it on the next start.
+
 ## Install
 
 ```sh
@@ -211,7 +240,8 @@ StreamBuilder<void>(
 );
 ```
 
-`changes` fires when the locale is set to a different one and when an update applied at least one message.
+`changes` fires when the locale is set to a different one, when an update applied at least one
+message and when `revert` took one back.
 
 ## Decisions
 
@@ -253,13 +283,13 @@ StreamBuilder<void>(
   that applied something. Two `Localizer`s on one file overwrite each other.
 - Saved updates stay over the shipped messages after an app update, also when the new release
   ships a newer text for the same key. The saved version is sent to the server as before, so the
-  next download brings the locale up to date; to start clean, delete the file or save an empty
-  `SavedUpdates` before the `Localizer` is created.
+  next download brings the locale up to date; to start clean, call `revert` for the locale. The
+  package does not know which release saved an update, so the app decides when to do that, for
+  example when its build number changed.
 - `FileUpdateStore` needs `dart:io`. On the web use `MemoryUpdateStore` or your own `UpdateStore`.
 
 ## Roadmap
 
-- Dropping saved updates of a locale when the app ships newer messages for it
 - A small Flutter example with a language switch
 
 ## Develop
