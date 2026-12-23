@@ -161,6 +161,23 @@ digit after the point; a Dart number cannot carry the zeros of "1.50". For a lan
 not list, or to count differently, pass your own rule:
 `Localizer(pluralRules: {'tlh': (n) => ...})`.
 
+A rule can also be built from the text CLDR writes it in, so it can come from a file or from the
+server, next to the messages it is for:
+
+```dart
+final rule = pluralRuleFromCldr({
+  'one': 'n % 10 = 1 and n % 100 != 11',
+  'few': 'n % 10 = 2..4 and n % 100 != 12..14',
+});
+final l10n = Localizer(locale: 'xx', messages: messages, pluralRules: {'xx': rule});
+```
+
+The categories are tried from `zero` to `many`, and a number that fits none is `other`. The text
+is read when the rule is built: a condition that cannot be read throws a `FormatException` there,
+and the rule itself never throws. The operands are `n`, `i`, `v`, `w`, `f`, `t`, `c` and `e` with
+`=`, `!=`, `%`, lists and ranges, as in `plurals.xml` today; the older words (`is`, `in`, `mod`)
+are not read. The same function builds a rule for positions (`ordinalRules:`).
+
 Positions (`selectordinal`) have their own rules, and most languages need none: German, Dutch,
 Polish or Japanese write every position the same way, so `{n, selectordinal, other{#.}}` is the
 whole message. Every language that has more than one form in CLDR 49 is built in:
@@ -228,6 +245,7 @@ StreamBuilder<void>(
 
 - Numbers and dates are written with `toString()`; there is no number, date or currency formatting.
 - Plural rules follow CLDR 49 (225 language codes). A fraction is read as Dart prints it: 1.50 counts as 1.5, and compact forms such as "1M" do not exist.
+- A rule from `pluralRuleFromCldr` reads fractions the same way: `w` is `v`, `t` is `f`, and `c` and `e` are 0.
 - Ordinal rules follow CLDR 49 (44 language codes, see the table above); a position that is a fraction or below zero is `other`.
 - Locale matching is by prefix (`de-AT`, then `de`); there is no script or region inference.
 - Without a store, updates and versions are kept in memory and are gone after a restart.
@@ -253,6 +271,18 @@ dart analyze --fatal-infos
 dart test
 dart run example/dynamic_localization_example.dart
 ```
+
+To compare the built-in rules with a CLDR release, give the tool the two files of the release
+(`common/supplemental/plurals.xml` and `ordinals.xml`); it downloads nothing:
+
+```sh
+dart run tool/check_cldr.dart path/to/plurals.xml path/to/ordinals.xml
+```
+
+It reads the conditions of every language with `pluralRuleFromCldr` and compares them with the
+built-in rule for the whole numbers up to 20000, some millions and fractions with one and two
+digits, and it checks the samples the file lists. It prints what differs and ends with exit
+code 1 when something does.
 
 ## Licence
 
