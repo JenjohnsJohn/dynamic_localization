@@ -112,6 +112,14 @@ void main() {
       );
     });
 
+    test('root, the entry for a language that is not known, is built in', () {
+      final rules = readCldrRules(
+        cardinal.replaceFirst('"ja ko"', '"ja root"'),
+      );
+      expect(rules.languages.keys, contains('root'));
+      expect(compareWithBuiltIn(rules), isEmpty);
+    });
+
     test('names the numbers that differ, and stops after a few', () {
       final differences = compareWithBuiltIn(
         readCldrRules(ordinal('n = 1')),

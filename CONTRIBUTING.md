@@ -46,7 +46,8 @@ languages that share a rule, and the table `_groups` that names the languages. O
    positions.
 4. Run `dart run tool/check_cldr.dart path/to/plurals.xml path/to/ordinals.xml` with the files
    of the release. It compares every built-in rule with the text of the file and has to end
-   with "no differences".
+   with "no differences". The workflow `CLDR check` runs the same on your pull request with the
+   files of CLDR 49.
 5. When a new CLDR release changes a rule, change the function, say so in `CHANGELOG.md` under
    "Changed", and update the release number in the README and the doc comments.
 
