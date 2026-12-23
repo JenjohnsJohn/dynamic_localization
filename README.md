@@ -119,6 +119,36 @@ report.saveError;      // null, or what the store threw when it was written
   read it before the `Localizer` is created and pass a `MemoryUpdateStore` that starts with it.
 - A version from `Localizer(versions: ...)` is not saved. A saved version replaces it on start.
 
+### After an app update
+
+A saved download stays over the shipped message for its key. After an app update that can be the
+wrong way round: the release ships a newer text and an older download covers it. Tell the
+`Localizer` which build is running and it only applies what the same build saved:
+
+```dart
+final l10n = Localizer(
+  locale: 'de',
+  messages: shipped,
+  versions: {'de': '6'}, // the version the shipped files were exported at
+  store: FileUpdateStore(file),
+  build: packageInfo.buildNumber, // any text that changes with a release
+);
+
+l10n.restored.discarded;      // [de] - saved by another build, left out
+l10n.restored.discardedBuild; // 412
+l10n.versionOf('de');         // 6 - the shipped version, so the server is asked from there
+```
+
+- Updates of another build are left out as a whole, messages and versions. The app starts with
+  what it ships and the next request brings the locale up to date from the shipped version.
+- The build is compared as text and never ordered. Going back to an older build starts clean as
+  well.
+- Updates that were saved without a build are left out too, because nobody knows which release
+  they belong to. The first release that passes `build` therefore downloads once more.
+- The store is not written on start. The next update or revert that saves replaces what was left
+  out; until then every start leaves it out again.
+- Without `build` nothing changes: saved updates are applied whatever saved them.
+
 ## Taking updates back
 
 `revert` puts the messages the app was built with back in place:
@@ -281,11 +311,11 @@ message and when `revert` took one back.
 - Without a store, updates and versions are kept in memory and are gone after a restart.
 - A store is read once, when the `Localizer` is created, and written synchronously on every update
   that applied something. Two `Localizer`s on one file overwrite each other.
-- Saved updates stay over the shipped messages after an app update, also when the new release
-  ships a newer text for the same key. The saved version is sent to the server as before, so the
-  next download brings the locale up to date; to start clean, call `revert` for the locale. The
-  package does not know which release saved an update, so the app decides when to do that, for
-  example when its build number changed.
+- Without `build`, saved updates stay over the shipped messages after an app update, also when
+  the new release ships a newer text for the same key. Pass `Localizer(build: ...)` to start
+  clean after an update, or call `revert` for a locale.
+- With `build`, a download is only as good as the build that made it: an app update drops all of
+  them, also for locales whose shipped texts did not change. That costs one download per locale.
 - `FileUpdateStore` needs `dart:io`. On the web use `MemoryUpdateStore` or your own `UpdateStore`.
 
 ## Roadmap
