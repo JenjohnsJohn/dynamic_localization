@@ -64,6 +64,12 @@ void main() {
   }, version: '2026-12-21');
   print('versions to send with the next request: ${l10n.versions}');
 
+  // A downloaded text can be taken back; the shipped one is in use again.
+  final taken = l10n.revert('de', keys: ['cart.checkout']);
+  print('taken back: ${taken.reverted}, now: ${l10n.t('cart.checkout')}');
+  // Without keys every update of the locale goes, and its version with them.
+  print('dropped version: ${l10n.revert('de').version}, ${l10n.versions}');
+
   restart();
   ownRule();
 }
