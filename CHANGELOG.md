@@ -1,5 +1,10 @@
 ## 0.7.0
 
+- `Localizer.revert` takes updates back, so the messages the app was built with are in use
+  again. `revert('de')` drops every update of the locale and the version they recorded, for a
+  release that ships newer texts than the saved downloads. `revert('de', keys: [...])` takes back
+  single messages and keeps the version. The new state is saved to the store, `changes` fires
+  once, and the `RevertReport` lists the keys, the dropped version and a save error.
 - `pluralRuleFromCldr` builds a rule from conditions in the text CLDR writes them in, such as
   `{'one': 'n % 10 = 1 and n % 100 != 11'}`. A rule for a language that is not built in, or for
   positions, can now come from a file or from the server and be passed to
