@@ -59,6 +59,30 @@ class RestoreReport {
       '${error == null ? '' : ', error: $error'})';
 }
 
+/// What [Localizer.revert] took back.
+class RevertReport {
+  const RevertReport({required this.reverted, this.version, this.saveError});
+
+  /// Keys that show the shipped message again, or no message of their own
+  /// when an update had added them.
+  final List<String> reverted;
+
+  /// The version an update had recorded for the locale and that was dropped,
+  /// or null when none was dropped. Only a revert of the whole locale drops
+  /// it.
+  final String? version;
+
+  /// What the store threw when the new state was saved, or null. As with an
+  /// update, the revert holds in memory either way.
+  final Object? saveError;
+
+  @override
+  String toString() =>
+      'RevertReport(reverted: $reverted'
+      '${version == null ? '' : ', version: $version'}'
+      '${saveError == null ? '' : ', saveError: $saveError'})';
+}
+
 /// Looks up messages for a locale and lets them be replaced at runtime.
 ///
 /// Messages come as maps, one per locale, usually decoded from JSON. Nested
@@ -115,6 +139,8 @@ class Localizer {
       }
       _versions[_normalise(locale)] = version;
     });
+    _messages.forEach((locale, table) => _shipped[locale] = {...table});
+    _shippedVersions.addAll(_versions);
     _restored = _restore();
   }
 
@@ -127,6 +153,8 @@ class Localizer {
   final Map<String, PluralRule> _ordinalRules;
   final Map<String, Map<String, Pattern>> _messages = {};
   final Map<String, String> _versions = {};
+  final Map<String, Map<String, Pattern>> _shipped = {};
+  final Map<String, String> _shippedVersions = {};
   final UpdateStore? _store;
   final Map<String, Map<String, String>> _applied = {};
   final Map<String, String> _appliedVersions = {};
@@ -276,6 +304,73 @@ class Localizer {
       applied: applied,
       rejected: rejected,
       version: recorded,
+      saveError: saveError,
+    );
+  }
+
+  /// Takes updates of [locale] back, so the messages given to the
+  /// constructor are in use again.
+  ///
+  /// Without [keys] every update of the locale goes, and with them the
+  /// version they recorded: the locale is at the version it was shipped
+  /// with again, or at none. That is the call for a release that ships newer
+  /// messages than the saved downloads.
+  ///
+  /// With [keys] (dotted, `cart.checkout`) only those messages go back and
+  /// the version stays, so the next request does not bring the same texts
+  /// again; the server sends a key again when it changes it. A key no update
+  /// touched is left out of the report.
+  ///
+  /// A key that an update added, and that was not shipped, has no message in
+  /// the locale afterwards and is looked up in its parents and the fallback
+  /// locale as before the update.
+  ///
+  /// With a store the new state is saved, so the next start does not apply
+  /// what was taken back. [changes] fires once when a message went back.
+  RevertReport revert(String locale, {Iterable<String>? keys}) {
+    final target = _normalise(locale);
+    final applied = _applied[target];
+    final reverted = [
+      if (applied != null)
+        for (final key in keys?.toSet() ?? applied.keys.toList())
+          if (applied.containsKey(key)) key,
+    ];
+    for (final key in reverted) {
+      applied!.remove(key);
+      final shipped = _shipped[target]?[key];
+      if (shipped == null) {
+        _messages[target]?.remove(key);
+      } else {
+        _messages[target]![key] = shipped;
+      }
+    }
+    if (applied != null && applied.isEmpty) _applied.remove(target);
+
+    String? dropped;
+    if (keys == null) {
+      dropped = _appliedVersions.remove(target);
+      if (dropped != null) {
+        final shipped = _shippedVersions[target];
+        if (shipped == null) {
+          _versions.remove(target);
+        } else {
+          _versions[target] = shipped;
+        }
+      }
+    }
+    if (reverted.isEmpty && dropped == null) {
+      return const RevertReport(reverted: []);
+    }
+    if (reverted.isNotEmpty) _changes.add(null);
+    Object? saveError;
+    try {
+      _store?.save(_snapshot());
+    } catch (error) {
+      saveError = error;
+    }
+    return RevertReport(
+      reverted: reverted,
+      version: dropped,
       saveError: saveError,
     );
   }
