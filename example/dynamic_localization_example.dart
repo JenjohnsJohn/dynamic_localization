@@ -65,6 +65,37 @@ void main() {
   print('versions to send with the next request: ${l10n.versions}');
 
   restart();
+  ownRule();
+}
+
+/// A language the package has no rule for gets one from the text CLDR writes
+/// its rules in. The conditions can come from a file or from the server, next
+/// to the messages they are for.
+void ownRule() {
+  final rule = pluralRuleFromCldr({
+    'one': 'n % 10 = 1 and n % 100 != 11',
+    'few': 'n % 10 = 2..4 and n % 100 != 12..14',
+  });
+  final l10n = Localizer(
+    locale: 'xx',
+    messages: {
+      'xx': {
+        'files': '{count, plural, one{# fail} few{# faila} other{# failu}}',
+      },
+    },
+    pluralRules: {'xx': rule},
+  );
+  for (final count in [1, 3, 5, 11, 21]) {
+    print(l10n.t('files', args: {'count': count}));
+  }
+
+  // The text is read when the rule is built, so a mistake shows up there
+  // and not when a message is shown.
+  try {
+    pluralRuleFromCldr({'one': 'n is 1'});
+  } on FormatException catch (error) {
+    print('not a rule: ${error.message}');
+  }
 }
 
 /// With a store, applied updates and their versions survive a restart.
