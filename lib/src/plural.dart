@@ -13,7 +13,7 @@ typedef PluralRule = String Function(num n);
 /// not in the table gets the English rule; pass your own rule to `Localizer`
 /// for it, written by hand or built with `pluralRuleFromCldr`. `und`, the
 /// code for a language that is not known, has the single form `other`, as in
-/// CLDR.
+/// CLDR, and so has `root`, the name the CLDR files give the same entry.
 ///
 /// A number with a fraction is read the way Dart prints it: `1.5` has one
 /// digit after the point and `1.0` is the whole number 1. A Dart number
