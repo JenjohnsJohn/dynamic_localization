@@ -118,6 +118,7 @@ void restart() {
     locale: 'de',
     messages: shipped,
     store: FileUpdateStore(file),
+    build: '412',
   );
   final report = first.update('de', {'checkout': 'Zur Kasse'}, version: '7');
   print('saved: ${report.saveError == null}');
@@ -127,9 +128,21 @@ void restart() {
     locale: 'de',
     messages: shipped,
     store: FileUpdateStore(file),
+    build: '412',
   );
   print('after a restart: ${second.t('checkout')}, ${second.versions}');
   print('restored: ${second.restored.locales}');
+
+  // After an app update the downloads of the old build are left out, so a
+  // text the new release ships is not covered by an older download.
+  final updated = Localizer(
+    locale: 'de',
+    messages: shipped,
+    store: FileUpdateStore(file),
+    build: '413',
+  );
+  print('new build: ${updated.t('checkout')}, ${updated.versions}');
+  print('left out: ${updated.restored.discarded}');
 
   // A damaged file is reported, and the app runs on the shipped messages.
   file.writeAsStringSync('{"format": 1, "loc');
