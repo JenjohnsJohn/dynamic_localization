@@ -44,7 +44,9 @@ void main() {
 
   group('codes', () {
     test('every language code of the CLDR 49 table has a rule', () {
-      expect(cardinalRules, hasLength(226));
+      // 225 codes of the table with `und`, the old codes `in`, `iw` and
+      // `ji`, and `pt-pt`; `kok-latn` is found through `kok`.
+      expect(cardinalRules, hasLength(227));
       expect(cardinalRules.keys, containsAll(['en', 'lt', 'sl', 'he', 'cy']));
     });
 
@@ -52,6 +54,11 @@ void main() {
       expect(pluralRuleFor('de-AT')(1), 'one');
       expect(pluralRuleFor('ar_EG')(2), 'two');
       expect(pluralRuleFor('PL')(5), 'many');
+    });
+
+    test('und, the language that is not known, has the single form', () {
+      expect(pluralRuleFor('und')(1), 'other');
+      expect(pluralRuleFor('xx')(1), 'one');
     });
 
     test('European Portuguese has its own rule', () {

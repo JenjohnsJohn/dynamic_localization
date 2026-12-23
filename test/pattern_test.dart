@@ -394,6 +394,8 @@ void main() {
         113: 'other',
       });
       expect(ordinalRuleFor('EN')(1), 'one');
+      expect(ordinalRuleFor('kok-Latn')(2), 'two');
+      expect(ordinalRuleFor('en_GB')(3), 'few');
     });
 
     test('Swedish', () {

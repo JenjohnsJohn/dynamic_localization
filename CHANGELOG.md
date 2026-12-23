@@ -1,3 +1,23 @@
+## 0.7.0
+
+- `pluralRuleFromCldr` builds a rule from conditions in the text CLDR writes them in, such as
+  `{'one': 'n % 10 = 1 and n % 100 != 11'}`. A rule for a language that is not built in, or for
+  positions, can now come from a file or from the server and be passed to
+  `Localizer(pluralRules: ...)` or `Localizer(ordinalRules: ...)`. A condition that cannot be
+  read throws a `FormatException` when the rule is built; the rule itself never throws.
+- The operands are `n`, `i`, `v`, `w`, `f`, `t`, `c` and `e`, with `=`, `!=`, `%`, lists and
+  ranges. A fraction is read the way Dart prints it, so `w` is `v`, `t` is `f`, and `c` and `e`
+  are 0. The older words of the syntax (`is`, `in`, `within`, `not`, `mod`) are not read.
+- `tool/check_cldr.dart` compares the built-in plural and ordinal rules with the `plurals.xml`
+  and `ordinals.xml` of a CLDR release, number by number. With the rules of CLDR 49 it found
+  the two differences below.
+- Fixed: `ordinalRuleFor` takes a locale as well as a language, as `pluralRuleFor` does.
+  `ordinalRuleFor('kok-Latn')` and `ordinalRuleFor('en_GB')` gave `other` for every position. A
+  `Localizer` was not affected, it asked with the language.
+- Fixed: `pluralRuleFor('und')`, the code for a language that is not known, has the single form
+  `other`, as in CLDR; it got the English rule. Any other code that is not in the table still
+  gets the English rule.
+
 ## 0.6.0 - 2026-12-22
 
 - Ordinal rules for every language that has more than one form in CLDR 49, 44 language codes in

@@ -44,7 +44,10 @@ languages that share a rule, and the table `_groups` that names the languages. O
 3. Add a test with the numbers where the category changes (for Polish: 1, 2, 4, 5, 12, 22, 25),
    and one fraction: `test/cardinal_rules_test.dart` for plurals, `test/pattern_test.dart` for
    positions.
-4. When a new CLDR release changes a rule, change the function, say so in `CHANGELOG.md` under
+4. Run `dart run tool/check_cldr.dart path/to/plurals.xml path/to/ordinals.xml` with the files
+   of the release. It compares every built-in rule with the text of the file and has to end
+   with "no differences".
+5. When a new CLDR release changes a rule, change the function, say so in `CHANGELOG.md` under
    "Changed", and update the release number in the README and the doc comments.
 
 A language whose positions all look the same (`1.`, `2.`) needs no ordinal rule: `other` is the

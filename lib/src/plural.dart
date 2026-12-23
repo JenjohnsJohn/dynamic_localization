@@ -11,7 +11,9 @@ typedef PluralRule = String Function(num n);
 /// table. A locale gets the rule of its language; European Portuguese
 /// (`pt-PT`) is the one locale with a rule of its own. A language that is
 /// not in the table gets the English rule; pass your own rule to `Localizer`
-/// for it.
+/// for it, written by hand or built with `pluralRuleFromCldr`. `und`, the
+/// code for a language that is not known, has the single form `other`, as in
+/// CLDR.
 ///
 /// A number with a fraction is read the way Dart prints it: `1.5` has one
 /// digit after the point and `1.0` is the whole number 1. A Dart number
@@ -38,8 +40,12 @@ PluralRule pluralRuleFor(String language) {
 /// number that is not a whole number of at least zero, is `other`: most
 /// languages write all positions the same way (`1.`, `2.`), so a message
 /// with only an `other` case is right for them.
-PluralRule ordinalRuleFor(String language) =>
-    _ordinalRules[language.toLowerCase()] ?? _other;
+///
+/// A locale gets the rule of its language: `kok-Latn` counts like `kok`.
+PluralRule ordinalRuleFor(String language) {
+  final code = language.toLowerCase().replaceAll('_', '-');
+  return _ordinalRules[code] ?? _ordinalRules[code.split('-').first] ?? _other;
+}
 
 bool _whole(num n) => n == n.truncate();
 
