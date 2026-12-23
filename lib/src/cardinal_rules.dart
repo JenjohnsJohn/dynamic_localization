@@ -307,8 +307,9 @@ final cardinalRules = <String, String Function(Operands)>{
 };
 
 const _groups = <String, _Rule>{
+  // `und` is the entry of CLDR for a language that is not known.
   'bm bo dz hnj id ig ii in ja jbo jv jw kde kea km ko lkt lo ms my nqo osa '
-          'sah ses sg su th to tpi wo yo yue zh':
+          'sah ses sg su th to tpi und wo yo yue zh':
       _other,
   'am as bn doi fa gu hi kn kok pcm tg vi zu': _zeroPointOrOne,
   'ff hy kab': _belowTwo,
