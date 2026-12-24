@@ -178,6 +178,30 @@ l10n.revert('de', keys: ['cart.checkout']);
 - Taking back an update of the fallback locale does not check the other locales again, just as
   updating it does not. Their saved messages are checked against it on the next start.
 
+## Which locale to start with
+
+A device lists the reader's languages, most wanted first. `pickLocale` takes the first one the
+messages can serve:
+
+```dart
+l10n.locales; // [de, en, pt-br] - the locales that have messages
+
+l10n.locale = l10n.pickLocale(['de-CH', 'fr']); // de-ch
+l10n.pickLocale(['pt-PT', 'de']);               // pt-br
+l10n.pickLocale(['ja']);                        // en, the fallback locale
+```
+
+- A language is taken when it has messages itself or one of its parents does. The answer is
+  then the reader's own locale, `de-ch`, not `de`: the texts come from `de` either way, and
+  `formatNumber` still hears where the reader is.
+- Otherwise another locale of the same language is taken when there is one, the first in
+  alphabetical order: Brazilian texts for a reader in Portugal, before their second language is
+  tried.
+- When nothing fits, the answer is the fallback locale.
+- Whether the locale has every key is not looked at; `missingKeys` tells.
+- It reads the messages that are there now. After an update that brings a new locale the answer
+  can be another one; nothing switches by itself.
+
 ## Install
 
 ```sh
@@ -312,6 +336,14 @@ StreamBuilder<void>(
 `changes` fires when the locale is set to a different one, when an update applied at least one
 message and when `revert` took one back.
 
+The languages of the device come from `PlatformDispatcher`:
+
+```dart
+l10n.locale = l10n.pickLocale(
+  PlatformDispatcher.instance.locales.map((locale) => locale.toLanguageTag()),
+);
+```
+
 ## Decisions
 
 - **Shipped messages fail fast, downloaded ones fail soft.** A message in the constructor that does
@@ -343,6 +375,11 @@ message and when `revert` took one back.
 - **Messages are parsed once**, when they are added, not on every lookup.
 - **The plural rule comes from the locale the message was found in.** A Polish user who sees an
   English fallback text gets English plural forms for it. The same holds for positions.
+- **The picked locale is the reader's, not the one the texts are filed under.** A reader in
+  Switzerland with German texts gets `de-ch`. Lookup finds the `de` texts from there, a later
+  update for `de-CH` is seen without picking again, and numbers are written for Switzerland.
+- **A neighbour of the first language comes before the second language.** Somebody who lists
+  Portuguese (Portugal), then German, reads Brazilian Portuguese more easily than German.
 - **An unknown language counts like English but has no ordinal forms.** For plurals the English
   rule is the common case. For positions a wrong guess would print "2nd" forms into a language
   that has none, so the default is the single form `other`.
@@ -356,6 +393,8 @@ message and when `revert` took one back.
 - A rule from `pluralRuleFromCldr` reads fractions the same way: `w` is `v`, `t` is `f`, and `c` and `e` are 0.
 - Ordinal rules follow CLDR 49 (44 language codes, see the table above); a position that is a fraction or below zero is `other`.
 - Locale matching is by prefix (`de-AT`, then `de`); there is no script or region inference.
+  `pickLocale` knows no scripts either: when the only Chinese messages are `zh-Hant`, a reader of
+  `zh-CN` gets them.
 - Without a store, updates and versions are kept in memory and are gone after a restart.
 - A store is read once, when the `Localizer` is created, and written synchronously on every update
   that applied something. Two `Localizer`s on one file overwrite each other.
