@@ -193,6 +193,7 @@ dart pub add dynamic_localization
 | `{n, plural, offset:1 =1{{who}} one{{who} and one other} other{{who} and # others}}` | `offset:` is taken off the number before the category is chosen and before `#` is written; exact `=n` cases still compare the number itself. With `n` = 3: "Mia and 2 others". |
 | `{n, selectordinal, one{#st} two{#nd} few{#rd} other{#th}}` | Chosen by position: 1st, 2nd, 3rd, 4th, 21st. Exact `=n` cases, `#` and `offset:` work as in `plural`; the category comes from the ordinal rule of the language. |
 | `{role, select, admin{...} other{...}}` | Chosen by text. |
+| `{distance, number}` | An argument that is a number for the reader: written by `formatNumber`, see [Numbers](#numbers). |
 | `'{'`, `'}'`, `'#'`, `''` | Literal braces, `#` and apostrophe. An apostrophe inside a word needs no quoting; one directly before `{` does (`l''{name}`). |
 
 `plural`, `selectordinal` and `select` need an `other` case and can be nested. Messages are given as maps, one per
@@ -259,6 +260,43 @@ positions written with *-er* before a masculine noun (1.er, 3.er, 21.er, but 11.
 `{n, selectordinal, one{#.er} other{#.º}} puesto` gives "3.er puesto" and "2.º puesto". Pass your
 own rule for a language or a locale with `Localizer(ordinalRules: {'es-mx': (n) => ...})`.
 
+## Numbers
+
+The package has no number formats of its own; CLDR's would be most of its size. A number is
+written the way Dart prints it, `12000 Schritte`, unless the app says how:
+
+```dart
+import 'package:intl/intl.dart';
+
+final l10n = Localizer(
+  locale: 'de-CH',
+  messages: {
+    'en': {'far': '{d, number} miles'},
+    'de': {'steps': '{n, plural, one{# Schritt} other{# Schritte}}'},
+  },
+  formatNumber: (value, locale) => NumberFormat.decimalPattern(locale).format(value),
+);
+
+l10n.t('steps', args: {'n': 12000}); // 12'000 Schritte
+l10n.t('far', args: {'d': 1234.5});  // 1,234.5 miles
+```
+
+- `formatNumber` writes the `#` of a `plural` or `selectordinal` and every `{n, number}`. A
+  plain `{n}` is never formatted: it may be an order number or a year.
+- It gets the current locale when the message is that locale's own or comes from one of its
+  parents, so `de-CH` reading a `de` text gets Swiss digits. For a text from the fallback locale
+  it gets the fallback locale: an English sentence gets an English number.
+- The locale arrives lower-cased with `-` (`de-ch`). `NumberFormat` of package `intl` takes it
+  that way.
+- A whole number arrives as an `int`, also when the app passed `3.0`.
+- When it throws, that one number is written the way Dart prints it and the rest of the message
+  is as it should be. `NumberFormat` throws for a locale it has no data for.
+- `{n, number}` takes no style (`{n, number, percent}` does not parse, and is rejected in an
+  update). For a price or a percentage format the value in the app and pass the text; text in a
+  `{n, number}` is written as it is.
+- Infinity and NaN take the `other` case of a plural and are handed to `formatNumber` as they
+  are.
+
 ## In a Flutter app
 
 `Localizer` knows nothing about widgets. Listen to `changes` to rebuild:
@@ -294,6 +332,9 @@ message and when `revert` took one back.
   now would keep a correct text off the screen.
 - **Saved updates are downloads, not shipped messages.** They fail soft every time they are read,
   also after a release that changed the fallback locale under them.
+- **A number is formatted only where the message says it is one.** `#` counts something and
+  `{n, number}` says so; `{id}` could be an order number, and "20.261.224" would be wrong in a
+  way nobody notices in review.
 - **Messages are parsed once**, when they are added, not on every lookup.
 - **The plural rule comes from the locale the message was found in.** A Polish user who sees an
   English fallback text gets English plural forms for it. The same holds for positions.
@@ -303,7 +344,9 @@ message and when `revert` took one back.
 
 ## Limits
 
-- Numbers and dates are written with `toString()`; there is no number, date or currency formatting.
+- There are no number, date or currency formats. `#` and `{n, number}` are written by the
+  `formatNumber` the app passes, or the way Dart prints a number; a date or a price is formatted
+  in the app and passed as text.
 - Plural rules follow CLDR 49 (225 language codes). A fraction is read as Dart prints it: 1.50 counts as 1.5, and compact forms such as "1M" do not exist.
 - A rule from `pluralRuleFromCldr` reads fractions the same way: `w` is `v`, `t` is `f`, and `c` and `e` are 0.
 - Ordinal rules follow CLDR 49 (44 language codes, see the table above); a position that is a fraction or below zero is `other`.

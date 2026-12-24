@@ -1,3 +1,21 @@
+## 0.8.0
+
+- `Localizer(formatNumber: ...)` says how numbers in messages are written, for example with the
+  `NumberFormat` of package `intl` (the README has the line). It writes the `#` of a `plural`
+  or `selectordinal` and the new `{n, number}`. Without it nothing changes: a number is written
+  the way Dart prints it. `NumberFormatter` is the type of the function.
+- `{n, number}` is new message syntax: an argument that is a number for the reader. It takes no
+  style. A message with it did not parse before, so an update that brought one was rejected; a
+  plain `{n}` is still never formatted.
+- The formatter gets the current locale for a message of that locale or one of its parents
+  (`de-ch` for a `de` text) and the fallback locale for a fallback text. A whole number arrives
+  as an `int`. When the formatter throws, that one number is written the way Dart prints it.
+- Fixed: `t` threw for a `plural` or `selectordinal` whose number was infinity, NaN or a double
+  too large for an `int` (1e21). Infinity and NaN now take the `other` case; a large double
+  gets the case of its last digits (1e21 is a whole number of millions) and `#` writes it as
+  Dart prints it. `pluralRuleFor` and `ordinalRuleFor` no longer throw for these numbers
+  either.
+
 ## 0.7.0
 
 - `Localizer(build: ...)` takes the build of the app, for example its build number. Saved

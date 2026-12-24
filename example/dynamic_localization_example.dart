@@ -72,6 +72,34 @@ void main() {
 
   restart();
   ownRule();
+  numbers();
+}
+
+/// The package has no number formats. The app says how a number is written;
+/// in a real app this is one line with `NumberFormat` of package `intl`.
+void numbers() {
+  String grouped(num value, String separator) => '$value'.replaceAllMapped(
+    RegExp(r'(\d)(?=(\d{3})+$)'),
+    (match) => '${match[1]}$separator',
+  );
+
+  final l10n = Localizer(
+    locale: 'de-CH',
+    messages: {
+      'en': {'far': '{d, number} miles to go, order {id}'},
+      'de': {'steps': '{n, plural, one{# Schritt} other{# Schritte}}'},
+    },
+    // The locale is the reader's for a text of the reader's language and
+    // the fallback locale for a fallback text.
+    formatNumber: (value, locale) => switch (locale) {
+      'de-ch' => grouped(value, "'"),
+      'de' => grouped(value, '.'),
+      _ => grouped(value, ','),
+    },
+  );
+  print(l10n.t('steps', args: {'n': 12000})); // a "de" text, Swiss digits
+  // An English text gets an English number, and {id} is left alone.
+  print(l10n.t('far', args: {'d': 1250, 'id': 20261224}));
 }
 
 /// A language the package has no rule for gets one from the text CLDR writes
