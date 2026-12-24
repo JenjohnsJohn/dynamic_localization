@@ -7,6 +7,19 @@
 /// digits follow the decimal point and `f` those digits as a number.
 library;
 
+/// The whole number [n], which is not below zero, as an `int` for a rule.
+///
+/// A double from 2^53 up can be larger than an `int` holds, and
+/// `truncate()` would then give the largest `int` and not the number. The
+/// rules ask whether a number is small (0, 1, 2 ...) and for its last
+/// digits, at most six of them, so such a number is given as a number above
+/// a thousand millions with the same last nine digits. 1e21 stays a whole
+/// number of millions that way.
+int wholePart(num n) {
+  if (n is int || n < 9007199254740992) return n.truncate();
+  return 1000000000 + (n % 1000000000).truncate();
+}
+
 /// A number the way the CLDR rules look at it.
 final class Operands {
   const Operands._(this.i, this.v, this.f);
@@ -16,8 +29,7 @@ final class Operands {
   factory Operands.of(num number) {
     final n = number.abs();
     if (n.isNaN || n.isInfinite) return const Operands._(0, 1, 0);
-    final whole = n.truncate();
-    if (n == whole) return Operands._(whole, 0, 0);
+    if (n == n.truncateToDouble()) return Operands._(wholePart(n), 0, 0);
     var text = n.toString();
     if (text.contains('e')) {
       // 1e-7 and smaller: write the digits out, then drop the zeros at the end.
@@ -26,7 +38,7 @@ final class Operands {
     var digits = text.substring(text.indexOf('.') + 1);
     // Enough to tell the last two digits and whether there are exactly two.
     if (digits.length > 15) digits = digits.substring(0, 15);
-    return Operands._(whole, digits.length, int.parse(digits));
+    return Operands._(n.truncate(), digits.length, int.parse(digits));
   }
 
   /// The whole part.
