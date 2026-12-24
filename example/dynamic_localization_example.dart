@@ -41,6 +41,12 @@ void main() {
   l10n.locale = 'de-AT';
   print('not translated yet: ${l10n.missingKeys('de-AT')}');
 
+  // Where a text comes from: the locale it is in, and whether it is there
+  // only because of the fallback locale.
+  print('greeting: ${l10n.originOf('greeting')}');
+  print('cart.items: ${l10n.originOf('cart.items')}');
+  print('cart.checkout: ${l10n.originOf('cart.checkout')}');
+
   // Which locale to start with: the reader's languages, most wanted first,
   // as a device lists them. Swiss German reads the German texts.
   print('locales: ${l10n.locales}');
@@ -62,6 +68,7 @@ void main() {
 
   print(l10n.t('cart.checkout'));
   print(l10n.t('cart.items', args: {'count': 1})); // still the shipped text
+  print('cart.checkout: ${l10n.originOf('cart.checkout')}'); // downloaded
 
   // With a version, the next request can ask only for what changed since.
   // It is recorded when every message of the update applied.
