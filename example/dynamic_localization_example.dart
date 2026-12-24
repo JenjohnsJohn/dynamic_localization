@@ -41,6 +41,12 @@ void main() {
   l10n.locale = 'de-AT';
   print('not translated yet: ${l10n.missingKeys('de-AT')}');
 
+  // Which locale to start with: the reader's languages, most wanted first,
+  // as a device lists them. Swiss German reads the German texts.
+  print('locales: ${l10n.locales}');
+  print('picked: ${l10n.pickLocale(['de-CH', 'fr'])}');
+  print('picked: ${l10n.pickLocale(['ja', 'pt'])}'); // nothing fits
+
   // Later: new texts arrive from a server.
   l10n.changes.listen((_) => print('-- messages changed, rebuild'));
   final report = l10n.update('de', {

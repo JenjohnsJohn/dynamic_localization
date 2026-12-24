@@ -509,6 +509,49 @@ class Localizer {
     };
   }
 
+  /// The locales that have at least one message, in alphabetical order and
+  /// written like [locale] (`de-at`). An update can add one and a revert
+  /// can take one away. Not modifiable.
+  List<String> get locales => List.unmodifiable(
+    [
+      for (final MapEntry(:key, :value) in _messages.entries)
+        if (value.isNotEmpty) key,
+    ]..sort(),
+  );
+
+  /// The locale to use for a reader who prefers [preferred], most wanted
+  /// first, as the device lists its languages:
+  /// `l10n.locale = l10n.pickLocale(['de-CH', 'fr'])`.
+  ///
+  /// The languages are tried in the reader's order. One is taken when it
+  /// has messages itself or one of its parents does (`de-CH` when there are
+  /// `de` messages), and the answer is then the reader's own locale,
+  /// `de-ch`: the texts come from the parent and `formatNumber` still hears
+  /// where the reader is. Otherwise another locale of the same language is
+  /// taken when there is one (`pt-br` for a reader of `pt-PT` or `pt`), the
+  /// first in alphabetical order. Only then the next language is tried.
+  /// When none fits, the answer is [fallbackLocale].
+  ///
+  /// Whether a locale has a message for every key is not looked at; see
+  /// [missingKeys]. The answer follows the messages that are there now, so
+  /// it can change after an update that brings a new locale. Empty entries
+  /// are skipped. Never throws.
+  String pickLocale(Iterable<String> preferred) {
+    final known = locales;
+    for (final entry in preferred) {
+      final wanted = _normalise(entry);
+      if (wanted.isEmpty) continue;
+      if (_chain(wanted, withFallback: false).any(known.contains)) {
+        return wanted;
+      }
+      final language = wanted.split('-').first;
+      for (final locale in known) {
+        if (locale.startsWith('$language-')) return locale;
+      }
+    }
+    return fallbackLocale;
+  }
+
   /// Closes [changes].
   Future<void> dispose() => _changes.close();
 
