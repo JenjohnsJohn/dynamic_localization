@@ -15,6 +15,10 @@
   then the reader's own locale, `de-ch` for German texts), otherwise another locale of the same
   language (`pt-br` for `pt-PT`), otherwise the fallback locale. `Localizer.locales` lists the
   locales that have messages.
+- `Localizer.originOf` says where the text of a key comes from: a `MessageOrigin` with the
+  `locale` the message is in, `fallback` (neither the reader's locale nor a parent has the key)
+  and `updated` (an update brought the text, as opposed to the messages the app was built
+  with). It is null for a key without a message. It calls neither `onMissing` nor a rule.
 - Fixed: `t` threw for a `plural` or `selectordinal` whose number was infinity, NaN or a double
   too large for an `int` (1e21). Infinity and NaN now take the `other` case; a large double
   gets the case of its last digits (1e21 is a whole number of millions) and `#` writes it as

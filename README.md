@@ -202,6 +202,33 @@ l10n.pickLocale(['ja']);                        // en, the fallback locale
 - It reads the messages that are there now. After an update that brings a new locale the answer
   can be another one; nothing switches by itself.
 
+## Where a text comes from
+
+`originOf` says which locale the text of a key is in and how it got there:
+
+```dart
+final l10n = Localizer(locale: 'de-AT', messages: {...}); // en, de and de-AT
+
+l10n.originOf('greeting');      // MessageOrigin(de-at)
+l10n.originOf('cart.items');    // MessageOrigin(de) - from the parent
+l10n.originOf('cart.checkout'); // MessageOrigin(en, fallback) - not translated
+l10n.originOf('no.such.key');   // null - t returns the key
+
+l10n.update('de', {'cart': {'checkout': 'Zur Kasse'}});
+l10n.originOf('cart.checkout'); // MessageOrigin(de, updated) - downloaded
+```
+
+- `locale` is the locale `t` takes the text from: the reader's, one of its parents or the
+  fallback locale.
+- `fallback` is true when neither the reader's locale nor a parent has the key, so the text is
+  in another language than the rest of the page. A screen for testers can mark such a line; the
+  page can tell a screen reader which language the line is in (in Flutter: `Semantics` with an
+  `attributedLabel` that carries a `LocaleStringAttribute`).
+- `updated` is true when an update brought the text, also one the store gave back at the start,
+  and false for a message the app was built with. `revert` makes it false again.
+- It looks the key up the way `t` does and calls nothing else: no `onMissing`, no plural rule,
+  no `formatNumber`. It never throws.
+
 ## Install
 
 ```sh
@@ -378,6 +405,9 @@ l10n.locale = l10n.pickLocale(
 - **The picked locale is the reader's, not the one the texts are filed under.** A reader in
   Switzerland with German texts gets `de-ch`. Lookup finds the `de` texts from there, a later
   update for `de-CH` is seen without picking again, and numbers are written for Switzerland.
+- **Asking where a text comes from reports nothing.** `originOf` does not call `onMissing`: a
+  debug screen that asks about every key would fill the report of missing keys with questions
+  nobody showed a reader.
 - **A neighbour of the first language comes before the second language.** Somebody who lists
   Portuguese (Portugal), then German, reads Brazilian Portuguese more easily than German.
 - **An unknown language counts like English but has no ordinal forms.** For plurals the English

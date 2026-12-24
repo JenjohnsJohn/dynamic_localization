@@ -102,6 +102,47 @@ class RevertReport {
       '${saveError == null ? '' : ', saveError: $saveError'})';
 }
 
+/// Where the text of a key comes from. See [Localizer.originOf].
+class MessageOrigin {
+  const MessageOrigin({
+    required this.locale,
+    required this.fallback,
+    required this.updated,
+  });
+
+  /// The locale the message is in, written like [Localizer.locale]. For a
+  /// reader of `de-at` this is `de-at`, a parent (`de`) or the fallback
+  /// locale.
+  final String locale;
+
+  /// Whether the text is there only because of the fallback locale: neither
+  /// the reader's locale nor one of its parents has the key. False for a
+  /// reader whose locale is the fallback locale or a child of it.
+  final bool fallback;
+
+  /// Whether an update brought this text (also one a store gave back at the
+  /// start), as opposed to the messages the app was built with. An update
+  /// that brought the same words as the shipped message counts as well;
+  /// `revert` makes it false again.
+  final bool updated;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MessageOrigin &&
+      other.locale == locale &&
+      other.fallback == fallback &&
+      other.updated == updated;
+
+  @override
+  int get hashCode => Object.hash(locale, fallback, updated);
+
+  @override
+  String toString() =>
+      'MessageOrigin($locale'
+      '${fallback ? ', fallback' : ''}'
+      '${updated ? ', updated' : ''})';
+}
+
 /// Writes [value] for a reader of [locale], for example with the
 /// `NumberFormat` of package `intl`. See `Localizer(formatNumber: ...)`.
 ///
@@ -247,18 +288,16 @@ class Localizer {
   /// an English sentence gets an English number.
   String t(String key, {Map<String, Object?> args = const {}}) {
     final format = formatNumber;
-    final own = _chain(_locale, withFallback: false);
-    for (final locale in _chain(_locale)) {
-      final pattern = _messages[locale]?[key];
-      if (pattern != null) {
-        final reader = own.contains(locale) ? _locale : locale;
-        return pattern.format(
-          args,
-          _ruleFor(locale),
-          ordinalRule: _ordinalRuleFor(locale),
-          formatNumber: format == null ? null : (n) => format(n, reader),
-        );
-      }
+    final found = _find(key);
+    if (found != null) {
+      final (locale, pattern, fallback: fallback) = found;
+      final reader = fallback ? locale : _locale;
+      return pattern.format(
+        args,
+        _ruleFor(locale),
+        ordinalRule: _ordinalRuleFor(locale),
+        formatNumber: format == null ? null : (n) => format(n, reader),
+      );
     }
     try {
       onMissing?.call(key, _locale);
@@ -266,6 +305,43 @@ class Localizer {
       // The report is lost; the key is still what the page shows.
     }
     return key;
+  }
+
+  /// The message [t] uses for [key] and the locale it is in, or null.
+  /// `fallback` says that neither the locale nor a parent had the key.
+  (String, Pattern, {bool fallback})? _find(String key) {
+    final own = _chain(_locale, withFallback: false);
+    for (final locale in _chain(_locale)) {
+      final pattern = _messages[locale]?[key];
+      if (pattern != null) {
+        return (locale, pattern, fallback: !own.contains(locale));
+      }
+    }
+    return null;
+  }
+
+  /// Where the text that [t] shows for [key] comes from, or null when the
+  /// key has no message and `t` returns the key itself.
+  ///
+  /// For a screen that helps translators and testers ("why is this line
+  /// English?"), and for the page itself: a text from the fallback locale
+  /// is in another language than the rest, which a screen reader should be
+  /// told (`Semantics(attributedLabel: ...)` with a `LocaleStringAttribute`
+  /// in Flutter).
+  ///
+  /// Follows the current [locale] and the messages that are there now, so
+  /// the answer can change after an update, a revert or a new locale. It
+  /// calls nothing the app passed in, `onMissing` included, and never
+  /// throws.
+  MessageOrigin? originOf(String key) {
+    final found = _find(key);
+    if (found == null) return null;
+    final (locale, _, fallback: fallback) = found;
+    return MessageOrigin(
+      locale: locale,
+      fallback: fallback,
+      updated: _applied[locale]?.containsKey(key) ?? false,
+    );
   }
 
   /// Whether [key] has a message in the current locale or a fallback.
