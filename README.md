@@ -219,7 +219,8 @@ A message only needs the cases its text differs in: a French message with `one` 
 `other` for a million. A number with a fraction is read the way Dart prints it, so 1.5 has one
 digit after the point; a Dart number cannot carry the zeros of "1.50". For a language CLDR does
 not list, or to count differently, pass your own rule:
-`Localizer(pluralRules: {'tlh': (n) => ...})`.
+`Localizer(pluralRules: {'tlh': (n) => ...})`. When a rule throws, or names a case the message
+does not have, the message is written with its `other` case.
 
 A rule can also be built from the text CLDR writes it in, so it can come from a file or from the
 server, next to the messages it is for:
@@ -322,7 +323,11 @@ message and when `revert` took one back.
 - **One bad message does not block the rest.** Translators fix texts one at a time; an update is
   applied per key and the report says which keys did not make it.
 - **Nothing throws while a page is built.** A missing key is returned as the key, a missing argument
-  is shown as `{name}`. Both are visible on screen and `onMissing` reports the key.
+  is shown as `{name}`. Both are visible on screen and `onMissing` reports the key. The functions
+  the app passes in are held to the same rule: a plural or ordinal rule that throws gives the
+  `other` case, a `formatNumber` that throws gives the number as Dart prints it, and what
+  `onMissing` throws is dropped. A wrong word on one screen is a smaller fault than a screen that
+  does not build.
 - **A version is a claim about the whole locale.** "German is at version 8" is false while one
   message of version 8 was refused, so the version is not recorded then. The price is that the
   same download is asked for again until the text is fixed; the gain is that the fix arrives

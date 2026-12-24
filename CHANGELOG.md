@@ -15,6 +15,11 @@
   gets the case of its last digits (1e21 is a whole number of millions) and `#` writes it as
   Dart prints it. `pluralRuleFor` and `ordinalRuleFor` no longer throw for these numbers
   either.
+- Fixed: `t` threw when a rule passed to `Localizer(pluralRules: ...)` or
+  `Localizer(ordinalRules: ...)` threw, and when `onMissing` did. A rule that throws now gives
+  the `other` case of that one `plural` or `selectordinal`, with the number still written in
+  it, and the rest of the message is as it should be; the key is returned when `onMissing`
+  throws. The built-in rules and the ones from `pluralRuleFromCldr` never threw.
 
 ## 0.7.0
 

@@ -236,6 +236,10 @@ class Localizer {
   /// Looked up in the locale, then in its parents (`de-AT`, then `de`), then
   /// in the fallback locale. A key that is nowhere is returned as it is.
   ///
+  /// Never throws, also when a function the app passed in does: a plural
+  /// rule that throws gives the `other` case, a `formatNumber` that throws
+  /// the number as Dart prints it, and what `onMissing` throws is dropped.
+  ///
   /// Plural forms follow the locale the message was found in. Numbers are
   /// written by `formatNumber` for the current locale when the message is
   /// its own or one of its parents' (`de-CH` reading a `de` text gets Swiss
@@ -256,7 +260,11 @@ class Localizer {
         );
       }
     }
-    onMissing?.call(key, _locale);
+    try {
+      onMissing?.call(key, _locale);
+    } catch (_) {
+      // The report is lost; the key is still what the page shows.
+    }
     return key;
   }
 
