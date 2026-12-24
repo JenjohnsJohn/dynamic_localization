@@ -28,6 +28,8 @@ class Pattern {
   ///
   /// [rule] picks the category of a `plural`, [ordinalRule] the one of a
   /// `selectordinal`. Without an [ordinalRule] every position is `other`.
+  /// A rule that throws, or names a case the message does not have, gets
+  /// the `other` case.
   ///
   /// [formatNumber] writes the number of a `#` and of a `{n, number}`. A
   /// whole number is handed over as an `int`. Without it, and when it
@@ -58,6 +60,17 @@ class Pattern {
       return formatNumber(_isWhole(n) && n is! int ? n.truncate() : n);
     } catch (_) {
       return _number(n);
+    }
+  }
+
+  /// The category [rule] gives [n], or null when the rule throws. The rule
+  /// may be one the app passed in; like a formatter that throws, it costs
+  /// its own answer and the message is written with the `other` case.
+  static String? _category(PluralRule rule, num n) {
+    try {
+      return rule(n);
+    } catch (_) {
+      return null;
     }
   }
 
@@ -115,7 +128,7 @@ class Pattern {
             // A rule has nothing to say about infinity or NaN.
             final branch =
                 cases['=${_number(value)}'] ??
-                (rest.isFinite ? cases[rule(rest)] : null) ??
+                (rest.isFinite ? cases[_category(rule, rest)] : null) ??
                 cases['other']!;
             _write(branch, args, context, out, rest);
           } else {
