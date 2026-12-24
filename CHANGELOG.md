@@ -10,6 +10,11 @@
 - The formatter gets the current locale for a message of that locale or one of its parents
   (`de-ch` for a `de` text) and the fallback locale for a fallback text. A whole number arrives
   as an `int`. When the formatter throws, that one number is written the way Dart prints it.
+- `Localizer.pickLocale` takes the languages a reader prefers, most wanted first, and answers
+  with the locale to use: the first one that has messages itself or in a parent (the answer is
+  then the reader's own locale, `de-ch` for German texts), otherwise another locale of the same
+  language (`pt-br` for `pt-PT`), otherwise the fallback locale. `Localizer.locales` lists the
+  locales that have messages.
 - Fixed: `t` threw for a `plural` or `selectordinal` whose number was infinity, NaN or a double
   too large for an `int` (1e21). Infinity and NaN now take the `other` case; a large double
   gets the case of its last digits (1e21 is a whole number of millions) and `#` writes it as
