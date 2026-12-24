@@ -267,7 +267,7 @@ void main() {
       'Hello name}',
       '{}',
       '{first name}',
-      '{n, number}',
+      '{n, date}',
       '{n, plural}',
       '{n, plural, one{# item}}',
       '{n, plural, one{a} one{b} other{c}}',
@@ -352,14 +352,14 @@ void main() {
       });
     });
 
-    test('an unknown type names the three that exist', () {
+    test('an unknown type names the four that exist', () {
       expect(
-        () => Pattern.parse('{n, number}'),
+        () => Pattern.parse('{n, date}'),
         throwsA(
           isA<FormatException>().having(
             (e) => e.message,
             'message',
-            contains('plural, selectordinal and select'),
+            contains('number, plural, selectordinal and select'),
           ),
         ),
       );
