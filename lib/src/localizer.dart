@@ -102,6 +102,13 @@ class RevertReport {
       '${saveError == null ? '' : ', saveError: $saveError'})';
 }
 
+/// Writes [value] for a reader of [locale], for example with the
+/// `NumberFormat` of package `intl`. See `Localizer(formatNumber: ...)`.
+///
+/// [locale] is lower-cased with `-` between its parts, as in
+/// [Localizer.locale]: `de-at`.
+typedef NumberFormatter = String Function(num value, String locale);
+
 /// Looks up messages for a locale and lets them be replaced at runtime.
 ///
 /// Messages come as maps, one per locale, usually decoded from JSON. Nested
@@ -132,6 +139,14 @@ class Localizer {
   /// revert that saves replaces what was left out. The build is compared as
   /// text and never ordered, so going back to an older build starts clean
   /// as well.
+  ///
+  /// [formatNumber] writes the numbers of messages: the `#` of a `plural`
+  /// or `selectordinal` and an argument written as `{n, number}`. The
+  /// package has no number formats of its own, so without it such a number
+  /// is written the way Dart prints it (`1234567`). A plain `{n}` is never
+  /// formatted: it may be an order number or a year. See [t] for the locale
+  /// it is called with. When it throws, that one number is written the way
+  /// Dart prints it.
   Localizer({
     required String locale,
     String fallbackLocale = 'en',
@@ -142,6 +157,7 @@ class Localizer {
     UpdateStore? store,
     String? build,
     this.onMissing,
+    this.formatNumber,
   }) : _store = store,
        _build = build,
        _locale = _normalise(locale),
@@ -183,6 +199,10 @@ class Localizer {
   /// Called when a key is in neither the locale nor the fallback locale.
   final void Function(String key, String locale)? onMissing;
 
+  /// Writes the number of a `#` and of a `{n, number}`, or null when
+  /// numbers are written the way Dart prints them.
+  final NumberFormatter? formatNumber;
+
   final Map<String, PluralRule> _pluralRules;
   final Map<String, PluralRule> _ordinalRules;
   final Map<String, Map<String, Pattern>> _messages = {};
@@ -215,14 +235,24 @@ class Localizer {
   ///
   /// Looked up in the locale, then in its parents (`de-AT`, then `de`), then
   /// in the fallback locale. A key that is nowhere is returned as it is.
+  ///
+  /// Plural forms follow the locale the message was found in. Numbers are
+  /// written by `formatNumber` for the current locale when the message is
+  /// its own or one of its parents' (`de-CH` reading a `de` text gets Swiss
+  /// digits), and for the fallback locale when the text comes from there:
+  /// an English sentence gets an English number.
   String t(String key, {Map<String, Object?> args = const {}}) {
+    final format = formatNumber;
+    final own = _chain(_locale, withFallback: false);
     for (final locale in _chain(_locale)) {
       final pattern = _messages[locale]?[key];
       if (pattern != null) {
+        final reader = own.contains(locale) ? _locale : locale;
         return pattern.format(
           args,
           _ruleFor(locale),
           ordinalRule: _ordinalRuleFor(locale),
+          formatNumber: format == null ? null : (n) => format(n, reader),
         );
       }
     }
