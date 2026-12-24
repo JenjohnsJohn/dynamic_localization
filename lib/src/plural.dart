@@ -47,13 +47,13 @@ PluralRule ordinalRuleFor(String language) {
   return _ordinalRules[code] ?? _ordinalRules[code.split('-').first] ?? _other;
 }
 
-bool _whole(num n) => n == n.truncate();
+bool _whole(num n) => n.isFinite && n == n.truncateToDouble();
 
 String _other(num n) => 'other';
 
 /// Wraps an ordinal rule so that it only sees whole numbers from zero up.
 PluralRule _position(String Function(int i) rule) =>
-    (n) => _whole(n) && n >= 0 ? rule(n.toInt()) : 'other';
+    (n) => _whole(n) && n >= 0 ? rule(wholePart(n)) : 'other';
 
 String _firstOnly(int i) => i == 1 ? 'one' : 'other';
 
