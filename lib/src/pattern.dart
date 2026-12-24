@@ -1,8 +1,8 @@
 import 'plural.dart';
 
-/// A parsed message: literal text, `{name}` arguments and ICU-style
-/// `{n, plural, ...}`, `{n, selectordinal, ...}` (both with an optional
-/// `offset:`) and `{x, select, ...}` blocks.
+/// A parsed message: literal text, `{name}` arguments, `{n, number}` and
+/// ICU-style `{n, plural, ...}`, `{n, selectordinal, ...}` (both with an
+/// optional `offset:`) and `{x, select, ...}` blocks.
 class Pattern {
   Pattern._(this._nodes);
 
@@ -28,22 +28,43 @@ class Pattern {
   ///
   /// [rule] picks the category of a `plural`, [ordinalRule] the one of a
   /// `selectordinal`. Without an [ordinalRule] every position is `other`.
+  ///
+  /// [formatNumber] writes the number of a `#` and of a `{n, number}`. A
+  /// whole number is handed over as an `int`. Without it, and when it
+  /// throws, the number is written the way Dart prints it.
   String format(
     Map<String, Object?> args,
     PluralRule rule, {
     PluralRule? ordinalRule,
+    String Function(num value)? formatNumber,
   }) {
     final out = StringBuffer();
-    _write(_nodes, args, (rule, ordinalRule ?? _alwaysOther), out, null);
+    final context = _Context(
+      rule,
+      ordinalRule ?? _alwaysOther,
+      formatNumber == null ? _number : (n) => _formatted(n, formatNumber),
+    );
+    _write(_nodes, args, context, out, null);
     return out.toString();
   }
 
   static String _alwaysOther(num n) => 'other';
 
+  /// [n] as [formatNumber] writes it. A message is built while a page is
+  /// built, so a formatter that throws costs the formatting of that one
+  /// number and nothing else.
+  static String _formatted(num n, String Function(num value) formatNumber) {
+    try {
+      return formatNumber(_isWhole(n) && n is! int ? n.truncate() : n);
+    } catch (_) {
+      return _number(n);
+    }
+  }
+
   static Iterable<String> _names(List<_Node> nodes) sync* {
     for (final node in nodes) {
       switch (node) {
-        case _Arg(:final name):
+        case _Arg(:final name) || _Num(:final name):
           yield name;
         case _Choice(:final name, :final cases):
           yield name;
@@ -59,7 +80,7 @@ class Pattern {
   static void _write(
     List<_Node> nodes,
     Map<String, Object?> args,
-    (PluralRule cardinal, PluralRule ordinal) rules,
+    _Context context,
     StringBuffer out,
     num? count,
   ) {
@@ -68,24 +89,35 @@ class Pattern {
         case _Text(:final text):
           out.write(text);
         case _Hash():
-          out.write(count == null ? '#' : _number(count));
+          out.write(count == null ? '#' : context.number(count));
         case _Arg(:final name):
           out.write(args.containsKey(name) ? args[name] : '{$name}');
+        case _Num(:final name):
+          final value = args[name];
+          if (value is num) {
+            out.write(context.number(value));
+          } else {
+            // Text is written as it is: the app formatted it already.
+            out.write(args.containsKey(name) ? value : '{$name}');
+          }
         case _Choice(:final name, :final kind, :final cases, :final offset):
           final value = args[name];
           if (kind == _Kind.select) {
             final branch = cases['$value'] ?? cases['other']!;
-            _write(branch, args, rules, out, count);
+            _write(branch, args, context, out, count);
           } else if (value is num) {
             // An exact case looks at the number itself; the category and `#`
             // use what is left after the offset.
             final rest = value - offset;
-            final rule = kind == _Kind.ordinal ? rules.$2 : rules.$1;
+            final rule = kind == _Kind.ordinal
+                ? context.ordinal
+                : context.cardinal;
+            // A rule has nothing to say about infinity or NaN.
             final branch =
                 cases['=${_number(value)}'] ??
-                cases[rule(rest)] ??
+                (rest.isFinite ? cases[rule(rest)] : null) ??
                 cases['other']!;
-            _write(branch, args, rules, out, rest);
+            _write(branch, args, context, out, rest);
           } else {
             out.write('{$name}');
           }
@@ -93,8 +125,23 @@ class Pattern {
     }
   }
 
+  /// Whether [n] can be written without a fraction. A double from 2^53 up
+  /// is whole as well, but may be more than an `int` holds, and neither
+  /// infinity nor NaN can be truncated.
+  static bool _isWhole(num n) =>
+      n is int ||
+      (n.isFinite && n.abs() < 9007199254740992 && n == n.truncateToDouble());
+
   static String _number(num n) =>
-      n == n.truncate() ? n.truncate().toString() : n.toString();
+      _isWhole(n) ? n.truncate().toString() : n.toString();
+}
+
+/// What a message needs besides its arguments while it is written.
+class _Context {
+  const _Context(this.cardinal, this.ordinal, this.number);
+  final PluralRule cardinal;
+  final PluralRule ordinal;
+  final String Function(num n) number;
 }
 
 sealed class _Node {}
@@ -106,6 +153,13 @@ class _Text extends _Node {
 
 class _Arg extends _Node {
   _Arg(this.name);
+  final String name;
+}
+
+/// `{name, number}`: an argument that is written by the number formatter
+/// when it is a number.
+class _Num extends _Node {
+  _Num(this.name);
   final String name;
 }
 
@@ -205,10 +259,15 @@ class _Parser {
     if (_take() == '}') return _Arg(name);
 
     final word = _until(',}').trim();
+    if (word == 'number') {
+      if (_take() == '}') return _Num(name);
+      _fail('"number" takes no style: "{$name, number}" is the whole block');
+    }
     final kind = _Kind.of(word);
     if (kind == null) {
       _fail(
-        'Unknown type "$word" (plural, selectordinal and select are supported)',
+        'Unknown type "$word" '
+        '(number, plural, selectordinal and select are supported)',
       );
     }
     if (_take() == '}') _fail('"$word" needs its cases');
