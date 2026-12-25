@@ -229,7 +229,8 @@ l10n.pickLocale(['ja']);                        // en, the fallback locale
   alphabetical order: Brazilian texts for a reader in Portugal, before their second language is
   tried.
 - When nothing fits, the answer is the fallback locale.
-- Whether the locale has every key is not looked at; `missingKeys` tells.
+- Whether the locale has every key is not looked at; `missingKeys` tells (see
+  [Checking the shipped messages](#checking-the-shipped-messages)).
 - It reads the messages that are there now. After an update that brings a new locale the answer
   can be another one; nothing switches by itself.
 
@@ -259,6 +260,37 @@ l10n.originOf('cart.checkout'); // MessageOrigin(de, updated) - downloaded
   and false for a message the app was built with. `revert` makes it false again.
 - It looks the key up the way `t` does and calls nothing else: no `onMissing`, no plural rule,
   no `formatNumber`. It never throws.
+
+## Checking the shipped messages
+
+Two questions about the messages of a locale, both answered against the fallback locale, which
+is the one every key exists in:
+
+```dart
+final l10n = Localizer(locale: 'en', messages: shipped); // en, de and de-AT
+
+l10n.missingKeys('de'); // {cart.checkout} - in en, not in de: shown in English
+l10n.extraKeys('de');   // {cart.pay} - in de, not in en: no code asks for it
+```
+
+- `missingKeys` lists what a reader of the locale still sees in the fallback language. It looks
+  at the locale and its parents, as `t` does: `de-AT` is missing only what `de` does not have
+  either.
+- `extraKeys` lists the keys of exactly that locale that the fallback locale does not have.
+  Such a key is usually left over from a rename, or misspelt. The two often come as a pair:
+  `cart.pay` extra and `cart.checkout` missing is one renamed key.
+- Both read the messages that are there now, downloaded ones included, and call nothing the app
+  passed in.
+
+A test over the files the app ships keeps both lists empty, or as short as the team allows:
+
+```dart
+test('the German file fits the English one', () {
+  final l10n = Localizer(locale: 'en', messages: shipped);
+  expect(l10n.extraKeys('de'), isEmpty);
+  expect(l10n.missingKeys('de'), isEmpty);
+});
+```
 
 ## Install
 
