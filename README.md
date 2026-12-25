@@ -78,6 +78,37 @@ l10n.versionOf('de'); // 2026-12-21T09:00Z
 
 Without a store, versions live in memory, like the updates themselves.
 
+### When the server takes a text away
+
+An answer to "what changed since version 7?" has to be able to say that a text is gone: the
+campaign is over, or a translation was withdrawn. `removed` takes the keys the server no longer
+has for the locale:
+
+```dart
+final report = l10n.update(
+  'de',
+  response.messages,          // what is new or changed, may be empty
+  removed: response.removed,  // ['promo.banner', 'greeting']
+  version: response.version,
+);
+
+report.removed; // [promo.banner] - greeting never came from an update
+```
+
+- A key an update had added has no message in the locale afterwards. It is looked up in the
+  parents and the fallback locale, as before that update.
+- A key the app was built with shows its shipped text again. The server can take back what it
+  sent, not what the code asks for.
+- A key no update touched is left alone and is not in `report.removed`. So is a key the same
+  update brings a message for: it is replaced, or keeps its old text when the new one is rejected.
+- Removing cannot fail, so it does not hold the version back. A rejected message in the same
+  update still does.
+- The store is saved and `changes` fires once for the whole update, however many keys came and
+  went. When the messages cannot be read at all (`rejected` has `*`), nothing is removed either.
+
+`removed` is `revert(keys: ...)` inside an update: one save, one rebuild, and the version moves
+with it.
+
 ## Keeping updates across a restart
 
 Give the `Localizer` a store. Every applied update is saved with its version, and the next start
@@ -391,6 +422,9 @@ l10n.locale = l10n.pickLocale(
   message of version 8 was refused, so the version is not recorded then. The price is that the
   same download is asked for again until the text is fixed; the gain is that the fix arrives
   without anybody resetting anything.
+- **The server can take back what it sent, not what the app was built with.** `removed` drops the
+  downloaded text of a key and never the shipped one: the code still calls `t` with that key, and
+  a page that shows `cart.checkout` instead of a word is worse than a text the server has retired.
 - **The memory is the truth, the store is a copy.** A text that passed the checks is shown even
   when it could not be saved. Losing it at the next restart costs one more download; refusing it
   now would keep a correct text off the screen.
