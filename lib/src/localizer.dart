@@ -610,12 +610,35 @@ class Localizer {
       ),
   }, _build);
 
-  /// Keys of the fallback locale that [locale] and its parents do not have.
+  /// Keys of the fallback locale that [locale] and its parents do not have:
+  /// what a reader of [locale] still sees in the fallback language.
   Set<String> missingKeys(String locale) {
     final chain = _chain(_normalise(locale), withFallback: false);
     return {
       for (final key in (_messages[fallbackLocale] ?? const {}).keys)
         if (!chain.any((l) => _messages[l]?.containsKey(key) ?? false)) key,
+    };
+  }
+
+  /// Keys with a message in exactly [locale] that the fallback locale does
+  /// not have, in the order of the locale's messages.
+  ///
+  /// The fallback locale is the one every key exists in, so such a key is
+  /// usually left over: the code renamed or dropped it and the translation
+  /// stayed behind, or a translator misspelt it. `t` still finds it for a
+  /// reader of [locale] and shows the key itself to everybody else.
+  ///
+  /// The opposite of [missingKeys], and meant for the same place, a test
+  /// over the shipped messages. Parents are not looked at: `de-AT` lists
+  /// only what its own messages add, the keys of `de` are listed for `de`.
+  /// Follows the messages that are there now, so a key an update brought
+  /// counts as well. Empty for the fallback locale and for a locale without
+  /// messages.
+  Set<String> extraKeys(String locale) {
+    final reference = _messages[fallbackLocale] ?? const {};
+    return {
+      for (final key in (_messages[_normalise(locale)] ?? const {}).keys)
+        if (!reference.containsKey(key)) key,
     };
   }
 

@@ -23,6 +23,8 @@ void main() {
         'cart': {
           'items':
               '{count, plural, =0{Dein Warenkorb ist leer} one{# Artikel} other{# Artikel}}',
+          // The code calls this key `cart.checkout` since a rename.
+          'pay': 'Zur Kasse',
         },
         'queue': '{place, selectordinal, other{#.}} in der Warteschlange',
       },
@@ -40,6 +42,7 @@ void main() {
   print(l10n.t('queue', args: {'place': 2})); // en: 1st, 2nd, 3rd, 4th
   l10n.locale = 'de-AT';
   print('not translated yet: ${l10n.missingKeys('de-AT')}');
+  print('left over in de: ${l10n.extraKeys('de')}'); // no such key in en
 
   // Where a text comes from: the locale it is in, and whether it is there
   // only because of the fallback locale.

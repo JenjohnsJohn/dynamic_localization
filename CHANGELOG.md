@@ -10,6 +10,9 @@
 - Removing does not hold the version back, and an update that only removes records its version.
   The store is saved and `changes` fires once for the whole update.
 - No change for an update without `removed`.
+- `Localizer.extraKeys(locale)` lists the keys of exactly that locale that the fallback locale
+  does not have: what a rename or a typing mistake left behind. It is the other half of
+  `missingKeys`, for a test over the shipped messages; the README has a section on the two.
 
 ## 0.8.0
 
