@@ -1,3 +1,16 @@
+## 0.9.0
+
+- `update(locale, messages, removed: [...])` takes the keys the server no longer has for the
+  locale, so an answer to "what changed since?" can also say what went away. A key an earlier
+  update had added has no message in the locale afterwards and is looked up in the parents and
+  the fallback locale again; a key the app was built with shows its shipped text again. A key no
+  update touched is left alone, and so is a key the same update brings a message for.
+- `UpdateReport.removed` lists the keys that were taken back, each once, in the order given.
+  `toString()` names them when there are any.
+- Removing does not hold the version back, and an update that only removes records its version.
+  The store is saved and `changes` fires once for the whole update.
+- No change for an update without `removed`.
+
 ## 0.8.0
 
 - `Localizer(formatNumber: ...)` says how numbers in messages are written, for example with the
