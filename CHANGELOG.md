@@ -13,6 +13,12 @@
 - `Localizer.extraKeys(locale)` lists the keys of exactly that locale that the fallback locale
   does not have: what a rename or a typing mistake left behind. It is the other half of
   `missingKeys`, for a test over the shipped messages; the README has a section on the two.
+- `Localizer.differingArguments(locale)` lists the keys of exactly that locale whose message
+  uses other arguments than the same key in the fallback locale, each with the sentence `update`
+  rejects such a message with (`Arguments {nmae} differ from {name} in en`). Updates were always
+  checked for this; the messages given to the constructor are not, and this is the check for
+  them, for the same test as `missingKeys` and `extraKeys`. It also lists the translations that
+  have not followed an update of the fallback locale that changed the arguments of a key.
 
 ## 0.8.0
 
