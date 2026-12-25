@@ -263,7 +263,7 @@ l10n.originOf('cart.checkout'); // MessageOrigin(de, updated) - downloaded
 
 ## Checking the shipped messages
 
-Two questions about the messages of a locale, both answered against the fallback locale, which
+Three questions about the messages of a locale, all answered against the fallback locale, which
 is the one every key exists in:
 
 ```dart
@@ -271,6 +271,8 @@ final l10n = Localizer(locale: 'en', messages: shipped); // en, de and de-AT
 
 l10n.missingKeys('de'); // {cart.checkout} - in en, not in de: shown in English
 l10n.extraKeys('de');   // {cart.pay} - in de, not in en: no code asks for it
+l10n.differingArguments('de');
+// {greeting: Arguments {nmae} differ from {name} in en} - the page shows "Hallo {nmae}!"
 ```
 
 - `missingKeys` lists what a reader of the locale still sees in the fallback language. It looks
@@ -279,16 +281,25 @@ l10n.extraKeys('de');   // {cart.pay} - in de, not in en: no code asks for it
 - `extraKeys` lists the keys of exactly that locale that the fallback locale does not have.
   Such a key is usually left over from a rename, or misspelt. The two often come as a pair:
   `cart.pay` extra and `cart.checkout` missing is one renamed key.
-- Both read the messages that are there now, downloaded ones included, and call nothing the app
-  passed in.
+- `differingArguments` lists the keys of exactly that locale whose message uses other arguments
+  than the fallback locale, each with the sentence `update` rejects such a message with. The code
+  passes the arguments of the fallback locale, so a misspelt name stays on the page as `{nmae}`
+  and a name that is left out hides what the code passed. An update is checked for this when it
+  arrives; the messages in the constructor are not, so that a translator's slip does not keep
+  the app from starting. Only the names count: the order, how often a name is used and whether
+  it is a plain argument or a `plural` are up to the translation.
+- All three read the messages that are there now, downloaded ones included, and call nothing the
+  app passed in. After an update of the fallback locale that changes the arguments of a key,
+  `differingArguments` lists the translations that have not followed yet.
 
-A test over the files the app ships keeps both lists empty, or as short as the team allows:
+A test over the files the app ships keeps the three empty, or as short as the team allows:
 
 ```dart
 test('the German file fits the English one', () {
   final l10n = Localizer(locale: 'en', messages: shipped);
   expect(l10n.extraKeys('de'), isEmpty);
   expect(l10n.missingKeys('de'), isEmpty);
+  expect(l10n.differingArguments('de'), isEmpty);
 });
 ```
 
@@ -441,7 +452,8 @@ l10n.locale = l10n.pickLocale(
   `update` rejects that one message, reports it and leaves the working text in place.
 - **The fallback locale is the contract.** The code calls `t('cart.items', args: {'count': n})`, so
   every translation of `cart.items` has to use exactly `count`. An update with other arguments is
-  rejected; the fallback locale itself may change, because that comes with a code change.
+  rejected; the fallback locale itself may change, because that comes with a code change. For the
+  messages in the constructor a test asks `differingArguments`.
 - **One bad message does not block the rest.** Translators fix texts one at a time; an update is
   applied per key and the report says which keys did not make it.
 - **Nothing throws while a page is built.** A missing key is returned as the key, a missing argument

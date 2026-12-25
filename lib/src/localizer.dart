@@ -437,13 +437,11 @@ class Localizer {
         rejected[key] = error.message;
         return;
       }
-      final expected = reference[key]?.arguments;
-      if (expected != null &&
-          target != fallbackLocale &&
-          !_sameSet(expected, pattern.arguments)) {
-        rejected[key] =
-            'Arguments ${_list(pattern.arguments)} differ from '
-            '${_list(expected)} in $fallbackLocale';
+      final problem = target == fallbackLocale
+          ? null
+          : _argumentProblem(pattern, reference[key]);
+      if (problem != null) {
+        rejected[key] = problem;
         return;
       }
       accepted[key] = pattern;
@@ -642,6 +640,41 @@ class Localizer {
     };
   }
 
+  /// Keys with a message in exactly [locale] that uses other arguments
+  /// than the same key in the fallback locale, each with the sentence
+  /// [update] rejects such a message with: `Arguments {nmae} differ from
+  /// {name} in en`. In the order of the locale's messages.
+  ///
+  /// The calling code passes the arguments of the fallback locale, so a
+  /// message with another name shows `{nmae}` on the page, and one that
+  /// leaves an argument out hides what the code passed. An update with such
+  /// a message is rejected; the messages given to the constructor are not
+  /// checked there, because a translator's slip should not keep the app
+  /// from starting. This is the check for them, for a test over the
+  /// shipped messages next to [missingKeys] and [extraKeys].
+  ///
+  /// Only the names count, in any branch of the message, as for an update:
+  /// a translation may use an argument twice, in another order or as
+  /// another kind (`{n}` for `{n, number}`). A key the fallback locale does
+  /// not have is left out; [extraKeys] lists it. Parents are not looked at:
+  /// `de-AT` answers for its own messages only.
+  ///
+  /// Follows the messages that are there now. An update of [locale] cannot
+  /// add an entry, an update of the fallback locale can: when it changes
+  /// the arguments of a key, the translations of that key are listed until
+  /// they follow. Empty for the fallback locale and for a locale without
+  /// messages. Calls nothing the app passed in.
+  Map<String, String> differingArguments(String locale) {
+    final target = _normalise(locale);
+    final reference = _messages[fallbackLocale] ?? const {};
+    final differing = <String, String>{};
+    (_messages[target] ?? const {}).forEach((key, pattern) {
+      final problem = _argumentProblem(pattern, reference[key]);
+      if (problem != null) differing[key] = problem;
+    });
+    return differing;
+  }
+
   /// The locales that have at least one message, in alphabetical order and
   /// written like [locale] (`de-at`). An update can add one and a revert
   /// can take one away. Not modifiable.
@@ -720,6 +753,16 @@ class Localizer {
 
   static String _normalise(String locale) =>
       locale.trim().replaceAll('_', '-').toLowerCase();
+
+  /// Why [pattern] cannot stand in for [reference], the message of the
+  /// same key in the fallback locale, or null when it can or there is no
+  /// such message.
+  String? _argumentProblem(Pattern pattern, Pattern? reference) {
+    final expected = reference?.arguments;
+    if (expected == null || _sameSet(expected, pattern.arguments)) return null;
+    return 'Arguments ${_list(pattern.arguments)} differ from '
+        '${_list(expected)} in $fallbackLocale';
+  }
 
   static bool _sameSet(Set<String> a, Set<String> b) =>
       a.length == b.length && a.containsAll(b);
