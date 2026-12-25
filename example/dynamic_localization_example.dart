@@ -43,6 +43,8 @@ void main() {
   l10n.locale = 'de-AT';
   print('not translated yet: ${l10n.missingKeys('de-AT')}');
   print('left over in de: ${l10n.extraKeys('de')}'); // no such key in en
+  // Empty: every German text uses the arguments of the English one.
+  print('other arguments in de: ${l10n.differingArguments('de')}');
 
   // Where a text comes from: the locale it is in, and whether it is there
   // only because of the fallback locale.
