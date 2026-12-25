@@ -9,12 +9,17 @@ class UpdateReport {
   const UpdateReport({
     required this.applied,
     required this.rejected,
+    this.removed = const [],
     this.version,
     this.saveError,
   });
 
   /// Keys whose message was replaced or added.
   final List<String> applied;
+
+  /// Keys of `update(removed: ...)` that an earlier update had brought and
+  /// that this one took back. Empty for an update that removed nothing.
+  final List<String> removed;
 
   /// Keys that were left as they were, with the reason.
   final Map<String, String> rejected;
@@ -33,6 +38,7 @@ class UpdateReport {
   @override
   String toString() =>
       'UpdateReport(applied: ${applied.length}, rejected: $rejected'
+      '${removed.isEmpty ? '' : ', removed: $removed'}'
       '${version == null ? '' : ', version: $version'}'
       '${saveError == null ? '' : ', saveError: $saveError'})';
 }
@@ -378,14 +384,27 @@ class Localizer {
   /// should still ask from the old one. An update without messages records
   /// it too ("nothing changed up to here"). An empty version is ignored.
   ///
-  /// With a store, every update that applied a message or recorded a version
-  /// is saved, together with all earlier ones. When saving fails the update
-  /// still applies and [UpdateReport.saveError] holds what the store threw.
+  /// [removed] names the keys (dotted, `promo.banner`) that the server no
+  /// longer has for the locale, so a download of "what changed" can also
+  /// say what went away. Only what updates brought is taken back: a key an
+  /// update had added has no message in the locale afterwards, and a key
+  /// the app was built with shows its shipped text again, because the code
+  /// still asks for it. A key no update touched is left out of
+  /// [UpdateReport.removed], and so is a key the same update brings a
+  /// message for: that one is replaced, or keeps its old text when the new
+  /// one is rejected. Removing cannot fail, so it does not hold the
+  /// version back.
+  ///
+  /// With a store, every update that applied or removed a message or
+  /// recorded a version is saved, together with all earlier ones. When
+  /// saving fails the update still applies and [UpdateReport.saveError]
+  /// holds what the store threw. [changes] fires once for the whole update.
   UpdateReport update(
     String locale,
     Map<String, Object?> messages, {
     String? version,
-  }) => _apply(locale, messages, version, live: true);
+    Iterable<String> removed = const [],
+  }) => _apply(locale, messages, version, removed: removed, live: true);
 
   /// The work of [update]. A restore is not [live]: it is neither saved
   /// again nor announced on [changes].
@@ -393,6 +412,7 @@ class Localizer {
     String locale,
     Map<String, Object?> messages,
     String? version, {
+    Iterable<String> removed = const [],
     required bool live,
   }) {
     final target = _normalise(locale);
@@ -431,18 +451,24 @@ class Localizer {
       applied.add(key);
     });
 
+    final gone = _takeBack(target, [
+      for (final key in removed)
+        if (!flat.containsKey(key)) key,
+    ]);
     if (accepted.isNotEmpty) {
       _messages.putIfAbsent(target, () => {}).addAll(accepted);
       _applied.putIfAbsent(target, () => {}).addAll(sources);
-      if (live) _changes.add(null);
     }
+    if (live && (accepted.isNotEmpty || gone.isNotEmpty)) _changes.add(null);
     String? recorded;
     if (version != null && version.trim().isNotEmpty && rejected.isEmpty) {
       _versions[target] = _appliedVersions[target] = recorded = version;
     }
     Object? saveError;
     final store = _store;
-    if (live && store != null && (accepted.isNotEmpty || recorded != null)) {
+    if (live &&
+        store != null &&
+        (accepted.isNotEmpty || gone.isNotEmpty || recorded != null)) {
       try {
         store.save(_snapshot());
       } catch (error) {
@@ -452,6 +478,7 @@ class Localizer {
     return UpdateReport(
       applied: applied,
       rejected: rejected,
+      removed: gone,
       version: recorded,
       saveError: saveError,
     );
@@ -478,22 +505,7 @@ class Localizer {
   /// what was taken back. [changes] fires once when a message went back.
   RevertReport revert(String locale, {Iterable<String>? keys}) {
     final target = _normalise(locale);
-    final applied = _applied[target];
-    final reverted = [
-      if (applied != null)
-        for (final key in keys?.toSet() ?? applied.keys.toList())
-          if (applied.containsKey(key)) key,
-    ];
-    for (final key in reverted) {
-      applied!.remove(key);
-      final shipped = _shipped[target]?[key];
-      if (shipped == null) {
-        _messages[target]?.remove(key);
-      } else {
-        _messages[target]![key] = shipped;
-      }
-    }
-    if (applied != null && applied.isEmpty) _applied.remove(target);
+    final reverted = _takeBack(target, keys ?? [...?_applied[target]?.keys]);
 
     String? dropped;
     if (keys == null) {
@@ -522,6 +534,28 @@ class Localizer {
       version: dropped,
       saveError: saveError,
     );
+  }
+
+  /// Takes back what updates brought for [keys] of the locale [target]:
+  /// each one shows its shipped message again, or has none when it was not
+  /// shipped. Answers with the keys that had an update, each once, in the
+  /// order given.
+  List<String> _takeBack(String target, Iterable<String> keys) {
+    final applied = _applied[target];
+    if (applied == null) return const [];
+    final taken = <String>[];
+    for (final key in keys) {
+      if (applied.remove(key) == null) continue;
+      taken.add(key);
+      final shipped = _shipped[target]?[key];
+      if (shipped == null) {
+        _messages[target]?.remove(key);
+      } else {
+        _messages[target]![key] = shipped;
+      }
+    }
+    if (applied.isEmpty) _applied.remove(target);
+    return taken;
   }
 
   /// Applies what the store has. The fallback locale goes first, because the

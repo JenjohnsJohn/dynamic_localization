@@ -77,6 +77,17 @@ void main() {
   }, version: '2026-12-21');
   print('versions to send with the next request: ${l10n.versions}');
 
+  // The answer to "what changed since?" can also name what went away. A
+  // text an update had brought goes; a shipped text would come back.
+  l10n.update('de', {'promo': 'Nur heute: alles -10 %'});
+  final delta = l10n.update(
+    'de',
+    {},
+    removed: ['promo', 'greeting'],
+    version: '2026-12-22',
+  );
+  print('removed: ${delta.removed}, promo: ${l10n.t('promo')}');
+
   // A downloaded text can be taken back; the shipped one is in use again.
   final taken = l10n.revert('de', keys: ['cart.checkout']);
   print('taken back: ${taken.reverted}, now: ${l10n.t('cart.checkout')}');
