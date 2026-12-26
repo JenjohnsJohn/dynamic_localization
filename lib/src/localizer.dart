@@ -675,6 +675,50 @@ class Localizer {
     return differing;
   }
 
+  /// Keys with a message in exactly [locale] whose `plural` or
+  /// `selectordinal` has no case for a form the language has, each with a
+  /// sentence that names the forms and a number for each:
+  /// `plural of {count} has no case for few (2), many (5)`. In the order of
+  /// the locale's messages; two blocks of one message are joined by `; `.
+  ///
+  /// Such a message parses and is accepted by [update], because every
+  /// number still gets a text: the `other` case. That text is the wrong
+  /// one. A Polish message with the two cases of its English original
+  /// writes "5 pliki" for "5 plików", and nobody who reads only English
+  /// sees it.
+  ///
+  /// [numbers] are the numbers that are tried, by default the whole numbers
+  /// from 0 to 200. Each goes through a block the way [t] takes it: an
+  /// exact case (`=1`) covers its number, otherwise the rule of the locale
+  /// names the form of what is left after the offset, and a form without a
+  /// case is listed with the first number that asked for it. The rules are
+  /// the ones [t] uses for a message of [locale], the ones given to the
+  /// constructor included; a rule that throws says nothing about that
+  /// number. Pass your own numbers when the app counts something else:
+  /// `[1.5]` for amounts with a fraction, or a million for the form that
+  /// French, Spanish, Italian, Portuguese and a few others have for it.
+  ///
+  /// Unlike [extraKeys] and [differingArguments] this asks nothing of the
+  /// fallback locale, so the fallback locale has an answer too: an English
+  /// `{n, plural, other{# files}}` is listed for `one (1)`. Parents are
+  /// not looked at. Follows the messages that are there now, downloaded
+  /// ones included. Empty for a locale without messages.
+  Map<String, String> missingPluralCases(
+    String locale, {
+    Iterable<num>? numbers,
+  }) {
+    final target = _normalise(locale);
+    final tried = numbers?.toList() ?? [for (var n = 0; n <= 200; n++) n];
+    final rule = _ruleFor(target);
+    final ordinalRule = _ordinalRuleFor(target);
+    final missing = <String, String>{};
+    (_messages[target] ?? const {}).forEach((key, pattern) {
+      final gaps = pattern.missingCases(tried, rule, ordinalRule: ordinalRule);
+      if (gaps.isNotEmpty) missing[key] = gaps.join('; ');
+    });
+    return missing;
+  }
+
   /// The locales that have at least one message, in alphabetical order and
   /// written like [locale] (`de-at`). An update can add one and a revert
   /// can take one away. Not modifiable.
