@@ -111,6 +111,65 @@ void main() {
   restart();
   ownRule();
   numbers();
+  checks();
+}
+
+/// The six questions about the shipped messages, asked of files with one
+/// slip each. A test of the app asks the same and expects empty lists.
+void checks() {
+  final l10n = Localizer(
+    locale: 'en',
+    messages: {
+      'en': {
+        'greeting': 'Hello {name}!',
+        'cart': {'checkout': 'Check out'},
+        'files': '{count, plural, one{# file} other{# files}}',
+        'reply':
+            '{gender, select, female{She replied} male{He replied} '
+            'other{They replied}}',
+        'inbox': '{count, plural, one{# message} other{# messages}}',
+      },
+      'de': {
+        // A misspelt argument: the page shows "Hallo {nmae}!".
+        'greeting': 'Hallo {nmae}!',
+        // The key is `cart.checkout` since a rename.
+        'cart': {'pay': 'Zur Kasse'},
+        'files': '{count, plural, one{# Datei} other{# Dateien}}',
+        // The case was translated with its text; the code passes "female".
+        'reply':
+            '{gender, select, weiblich{Sie hat geantwortet} '
+            'male{Er hat geantwortet} other{Antwort erhalten}}',
+        // "One" is not "one": 1 gets the text of `other`.
+        'inbox': '{count, plural, One{# Nachricht} other{# Nachrichten}}',
+      },
+      'pl': {
+        // The two cases of the English text; Polish has four forms.
+        'files': '{count, plural, one{# plik} other{# pliki}}',
+      },
+    },
+  );
+
+  void show(String question, Map<String, String> answer) {
+    print('$question:');
+    answer.forEach((key, sentence) => print('  $key: $sentence'));
+  }
+
+  print('missing in de: ${l10n.missingKeys('de')}');
+  print('left over in de: ${l10n.extraKeys('de')}');
+  show('other arguments in de', l10n.differingArguments('de'));
+  show('select cases nobody passes in de', l10n.unknownSelectCases('de'));
+  show(
+    'plural cases no number reaches in de',
+    l10n.unreachablePluralCases('de'),
+  );
+  // The German "One" is in this list as well: no case is left for 1.
+  show('plural forms without a case in de', l10n.missingPluralCases('de'));
+  show('plural forms without a case in pl', l10n.missingPluralCases('pl'));
+  // What a reader sees until the files are fixed.
+  l10n.locale = 'de';
+  print(l10n.t('inbox', args: {'count': 1}));
+  l10n.locale = 'pl';
+  print(l10n.t('files', args: {'count': 5}));
 }
 
 /// The package has no number formats. The app says how a number is written;
