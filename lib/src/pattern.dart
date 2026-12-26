@@ -74,6 +74,35 @@ class Pattern {
     return {..._missing(_nodes, tried, context)}.toList();
   }
 
+  /// The case names of the `select` blocks of the message, by argument and
+  /// without `other`, in the order they are written. Blocks in any branch
+  /// count, and the cases of two blocks on one argument are put together.
+  /// An argument whose blocks have `other` alone is there with no names.
+  /// Not modifiable.
+  late final Map<String, Set<String>> selectCases = Map.unmodifiable({
+    for (final MapEntry(:key, :value) in _selects(_nodes, {}).entries)
+      key: Set<String>.unmodifiable(value),
+  });
+
+  static Map<String, Set<String>> _selects(
+    List<_Node> nodes,
+    Map<String, Set<String>> found,
+  ) {
+    for (final node in nodes) {
+      if (node is! _Choice) continue;
+      if (node.kind == _Kind.select) {
+        found.putIfAbsent(node.name, () => {}).addAll([
+          for (final name in node.cases.keys)
+            if (name != 'other') name,
+        ]);
+      }
+      for (final branch in node.cases.values) {
+        _selects(branch, found);
+      }
+    }
+    return found;
+  }
+
   /// The forms a rule can name apart from `other`, in the order of CLDR.
   static const _forms = ['zero', 'one', 'two', 'few', 'many'];
 
