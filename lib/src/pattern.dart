@@ -103,6 +103,53 @@ class Pattern {
     return found;
   }
 
+  /// The cases of the `plural` and `selectordinal` blocks of the message
+  /// that no number reaches, one sentence per block:
+  /// `plural of {count} has the case One that no number reaches`.
+  ///
+  /// A number is given the exact case that is written as the number is
+  /// (`=1`, `=1.5`), then the case of its category (`zero`, `one`, `two`,
+  /// `few`, `many`), then `other`. A case with any other name parses and is
+  /// never chosen: `One`, `on`, `1` without the `=`, `=01`, `=1.0`. Which
+  /// categories the language has is not looked at, so `few` in an English
+  /// message is not listed, and a rule that answers with a name of its own
+  /// is not known here. Blocks in any branch are looked at, and two blocks
+  /// that give the same sentence are listed once. Not modifiable.
+  late final List<String> unreachableCases = List.unmodifiable({
+    ..._unreachable(_nodes),
+  });
+
+  static Iterable<String> _unreachable(List<_Node> nodes) sync* {
+    for (final node in nodes) {
+      if (node is! _Choice) continue;
+      final _Choice(:name, :kind, :cases) = node;
+      if (kind != _Kind.select) {
+        final dead = [
+          for (final selector in cases.keys)
+            if (!_reachable(selector)) selector,
+        ];
+        if (dead.isNotEmpty) {
+          final word = kind == _Kind.ordinal ? 'selectordinal' : 'plural';
+          yield '$word of {$name} has the case${dead.length == 1 ? '' : 's'} '
+              '${dead.join(', ')} that no number reaches';
+        }
+      }
+      for (final branch in cases.values) {
+        yield* _unreachable(branch);
+      }
+    }
+  }
+
+  /// Whether some number is given the case [selector] of a plural or a
+  /// selectordinal by some rule.
+  static bool _reachable(String selector) {
+    if (selector == 'other' || _forms.contains(selector)) return true;
+    if (!selector.startsWith('=')) return false;
+    final written = selector.substring(1);
+    final n = num.tryParse(written);
+    return n != null && n.isFinite && _number(n) == written;
+  }
+
   /// The forms a rule can name apart from `other`, in the order of CLDR.
   static const _forms = ['zero', 'one', 'two', 'few', 'many'];
 
