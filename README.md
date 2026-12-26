@@ -263,16 +263,19 @@ l10n.originOf('cart.checkout'); // MessageOrigin(de, updated) - downloaded
 
 ## Checking the shipped messages
 
-Three questions about the messages of a locale, all answered against the fallback locale, which
-is the one every key exists in:
+Four questions about the messages of a locale. The first three are answered against the
+fallback locale, which is the one every key exists in; the fourth against the plural rules of
+the language:
 
 ```dart
-final l10n = Localizer(locale: 'en', messages: shipped); // en, de and de-AT
+final l10n = Localizer(locale: 'en', messages: shipped); // en, de, de-AT and pl
 
 l10n.missingKeys('de'); // {cart.checkout} - in en, not in de: shown in English
 l10n.extraKeys('de');   // {cart.pay} - in de, not in en: no code asks for it
 l10n.differingArguments('de');
 // {greeting: Arguments {nmae} differ from {name} in en} - the page shows "Hallo {nmae}!"
+l10n.missingPluralCases('pl');
+// {files: plural of {count} has no case for few (2), many (0)} - the page shows "5 pliki"
 ```
 
 - `missingKeys` lists what a reader of the locale still sees in the fallback language. It looks
@@ -288,11 +291,27 @@ l10n.differingArguments('de');
   arrives; the messages in the constructor are not, so that a translator's slip does not keep
   the app from starting. Only the names count: the order, how often a name is used and whether
   it is a plain argument or a `plural` are up to the translation.
-- All three read the messages that are there now, downloaded ones included, and call nothing the
-  app passed in. After an update of the fallback locale that changes the arguments of a key,
-  `differingArguments` lists the translations that have not followed yet.
+- `missingPluralCases` lists the keys of exactly that locale whose `plural` or `selectordinal`
+  has no case for a form the language has, each with the forms and a number that asks for each.
+  A Polish message with the `one` and `other` of its English original parses, and every number
+  gets a text, so nothing rejects it; 2 and 5 get the wrong one. An exact case covers its
+  number: `=1{One file} other{# files}` is complete in English, and in Russian 21 still asks
+  for `one`. The fallback locale has an answer of its own here, so ask for it as well.
+- The first three read the messages that are there now, downloaded ones included, and call
+  nothing the app passed in. After an update of the fallback locale that changes the arguments of
+  a key, `differingArguments` lists the translations that have not followed yet.
+  `missingPluralCases` reads the same messages and asks the plural and ordinal rules `t` uses for
+  the locale, also the ones given to the constructor.
 
-A test over the files the app ships keeps the three empty, or as short as the team allows:
+`missingPluralCases` tries the whole numbers from 0 to 200, which reach every form of every
+built-in rule but one: the `many` that French, Spanish, Italian, Portuguese, Catalan and a few
+more languages have for a whole number of millions. Pass `numbers:` when the app counts
+something else: `[for (var n = 0; n <= 200; n++) n, 1000000]`, or `[1.5]` for an amount with a
+fraction, which is `many` in Czech and Lithuanian. A message that leaves a case out on purpose,
+because its text would be the one of `other`, is listed as well; the list is for a person to
+read.
+
+A test over the files the app ships keeps the four empty, or as short as the team allows:
 
 ```dart
 test('the German file fits the English one', () {
@@ -300,6 +319,8 @@ test('the German file fits the English one', () {
   expect(l10n.extraKeys('de'), isEmpty);
   expect(l10n.missingKeys('de'), isEmpty);
   expect(l10n.differingArguments('de'), isEmpty);
+  expect(l10n.missingPluralCases('de'), isEmpty);
+  expect(l10n.missingPluralCases('en'), isEmpty);
 });
 ```
 
@@ -341,9 +362,11 @@ wrong by hand:
 | Arabic, Welsh | all six | |
 
 A message only needs the cases its text differs in: a French message with `one` and `other` shows
-`other` for a million. A number with a fraction is read the way Dart prints it, so 1.5 has one
-digit after the point; a Dart number cannot carry the zeros of "1.50". For a language CLDR does
-not list, or to count differently, pass your own rule:
+`other` for a million. `missingPluralCases` lists the messages that leave a form out, see
+[Checking the shipped messages](#checking-the-shipped-messages). A number with a fraction is
+read the way Dart prints it, so 1.5 has one digit after the point; a Dart number cannot carry
+the zeros of "1.50". For a language CLDR does not list, or to count differently, pass your own
+rule:
 `Localizer(pluralRules: {'tlh': (n) => ...})`. When a rule throws, or names a case the message
 does not have, the message is written with its `other` case.
 
@@ -454,6 +477,10 @@ l10n.locale = l10n.pickLocale(
   every translation of `cart.items` has to use exactly `count`. An update with other arguments is
   rejected; the fallback locale itself may change, because that comes with a code change. For the
   messages in the constructor a test asks `differingArguments`.
+- **A plural without a form of its language is reported, not rejected.** `update` refuses what
+  would break a page: a text that does not parse, an argument the code does not pass. A Polish
+  message without `few` shows a wrong ending, and the message it would be refused in favour of
+  is usually the same one or English. So it is applied, and `missingPluralCases` names it.
 - **One bad message does not block the rest.** Translators fix texts one at a time; an update is
   applied per key and the report says which keys did not make it.
 - **Nothing throws while a page is built.** A missing key is returned as the key, a missing argument
