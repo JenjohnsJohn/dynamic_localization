@@ -719,6 +719,57 @@ class Localizer {
     return missing;
   }
 
+  /// Keys with a message in exactly [locale] whose `select` has a case the
+  /// same key in the fallback locale does not have, each with a sentence
+  /// that names the cases and the ones the fallback locale has:
+  /// `select of {gender} has the case weiblich that en does not have (en
+  /// has female, male)`. In the order of the locale's messages; two
+  /// arguments of one message are joined by `; `.
+  ///
+  /// The name of a case is not a text. The code passes the values the
+  /// fallback locale has cases for, so a case that was translated along
+  /// with its text (`weiblich{...}`), misspelt (`femal`) or written with a
+  /// capital (`Female`) is never chosen: the message parses, [update]
+  /// accepts it, and every reader it was written for gets the `other` case.
+  ///
+  /// The cases are compared by argument, over all `select` blocks of the
+  /// message in any branch, and `other` is left out on both sides. Only a
+  /// case the fallback locale lacks is listed. One it has and the
+  /// translation leaves out is not: a language that needs no word of its
+  /// own for it lets `other` write it. An argument the fallback locale
+  /// has no `select` on is left out as well, because nothing says which
+  /// values the code passes; so is a key the fallback locale does not
+  /// have, which [extraKeys] lists.
+  ///
+  /// Parents are not looked at. Follows the messages that are there now,
+  /// downloaded ones included. Empty for the fallback locale and for a
+  /// locale without messages. Calls nothing the app passed in.
+  Map<String, String> unknownSelectCases(String locale) {
+    final target = _normalise(locale);
+    final unknown = <String, String>{};
+    if (target == fallbackLocale) return unknown;
+    final reference = _messages[fallbackLocale] ?? const {};
+    (_messages[target] ?? const {}).forEach((key, pattern) {
+      final expected = reference[key]?.selectCases;
+      if (expected == null) return;
+      final problems = <String>[];
+      pattern.selectCases.forEach((name, cases) {
+        final known = expected[name];
+        if (known == null) return;
+        final extra = cases.difference(known);
+        if (extra.isEmpty) return;
+        problems.add(
+          'select of {$name} has the case${extra.length == 1 ? '' : 's'} '
+          '${extra.join(', ')} that $fallbackLocale does not have '
+          '($fallbackLocale has '
+          '${known.isEmpty ? 'other alone' : known.join(', ')})',
+        );
+      });
+      if (problems.isNotEmpty) unknown[key] = problems.join('; ');
+    });
+    return unknown;
+  }
+
   /// The locales that have at least one message, in alphabetical order and
   /// written like [locale] (`de-at`). An update can add one and a revert
   /// can take one away. Not modifiable.

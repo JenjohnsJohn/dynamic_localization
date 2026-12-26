@@ -47,6 +47,8 @@ void main() {
   print('other arguments in de: ${l10n.differingArguments('de')}');
   // Empty as well: the German plurals have a case for every German form.
   print('plural forms without a case in de: ${l10n.missingPluralCases('de')}');
+  // And no German select has a case the English message does not have.
+  print('select cases nobody passes in de: ${l10n.unknownSelectCases('de')}');
 
   // Where a text comes from: the locale it is in, and whether it is there
   // only because of the fallback locale.

@@ -12,6 +12,15 @@
   uses for the locale, the ones given to the constructor included.
 - The whole numbers from 0 to 200 are tried. `numbers:` takes others, for example a million for
   the `many` of French and Spanish, or `1.5` for the form Czech has for fractions.
+- `Localizer.unknownSelectCases(locale)` lists the keys of exactly that locale whose `select`
+  has a case the same key in the fallback locale does not have:
+  `select of {gender} has the case weiblich that en does not have (en has female, male)`. The
+  code passes the values the fallback locale has cases for, so a case that was translated along
+  with its text, misspelt or written with a capital is never chosen and its readers get `other`.
+  Cases are compared by argument over every `select` of the message. A case the translation
+  leaves out is not listed, and neither is a `select` on an argument the fallback locale has
+  none on. Empty for the fallback locale.
+- `Pattern.selectCases` (in `src/`) has the case names of a message's `select` blocks by argument.
 - Nothing changes in what `update` accepts or in what `t` writes.
 
 ## 0.9.0
