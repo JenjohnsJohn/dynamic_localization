@@ -50,6 +50,67 @@ class Pattern {
     return out.toString();
   }
 
+  /// The `plural` and `selectordinal` blocks of the message that have no
+  /// case for a form the language has, one sentence per block:
+  /// `plural of {count} has no case for few (2), many (5)`.
+  ///
+  /// Each of [numbers] is taken through every block the way [format] does
+  /// it: an exact case (`=2`) covers its number, otherwise [rule], or
+  /// [ordinalRule] for a `selectordinal`, names the category of what is left
+  /// after the offset. A category the block has no case for is listed with
+  /// the first number that asked for it; that number is written with the
+  /// `other` case today. Blocks in any branch are looked at, and two blocks
+  /// that give the same sentence are listed once.
+  ///
+  /// A rule that throws, or answers with something that is not a category,
+  /// says nothing about that number.
+  List<String> missingCases(
+    Iterable<num> numbers,
+    PluralRule rule, {
+    PluralRule? ordinalRule,
+  }) {
+    final tried = numbers.toList();
+    final context = _Context(rule, ordinalRule ?? _alwaysOther, _number);
+    return {..._missing(_nodes, tried, context)}.toList();
+  }
+
+  /// The forms a rule can name apart from `other`, in the order of CLDR.
+  static const _forms = ['zero', 'one', 'two', 'few', 'many'];
+
+  static Iterable<String> _missing(
+    List<_Node> nodes,
+    List<num> numbers,
+    _Context context,
+  ) sync* {
+    for (final node in nodes) {
+      if (node is! _Choice) continue;
+      final _Choice(:name, :kind, :cases, :offset) = node;
+      if (kind != _Kind.select) {
+        final rule = kind == _Kind.ordinal ? context.ordinal : context.cardinal;
+        final first = <String, num>{};
+        for (final n in numbers) {
+          if (cases.containsKey('=${_number(n)}')) continue;
+          final rest = n - offset;
+          if (!rest.isFinite) continue;
+          final form = _category(rule, rest);
+          if (form == null || cases.containsKey(form)) continue;
+          first.putIfAbsent(form, () => n);
+        }
+        final gaps = [
+          for (final form in _forms)
+            if (first.containsKey(form)) '$form (${_number(first[form]!)})',
+        ];
+        if (gaps.isNotEmpty) {
+          final word = kind == _Kind.ordinal ? 'selectordinal' : 'plural';
+          yield '$word of {$name} has no case for ${gaps.join(', ')}';
+        }
+      }
+      for (final branch in cases.values) {
+        yield* _missing(branch, numbers, context);
+      }
+    }
+  }
+
   static String _alwaysOther(num n) => 'other';
 
   /// [n] as [formatNumber] writes it. A message is built while a page is
