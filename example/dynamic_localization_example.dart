@@ -45,6 +45,8 @@ void main() {
   print('left over in de: ${l10n.extraKeys('de')}'); // no such key in en
   // Empty: every German text uses the arguments of the English one.
   print('other arguments in de: ${l10n.differingArguments('de')}');
+  // Empty as well: the German plurals have a case for every German form.
+  print('plural forms without a case in de: ${l10n.missingPluralCases('de')}');
 
   // Where a text comes from: the locale it is in, and whether it is there
   // only because of the fallback locale.
