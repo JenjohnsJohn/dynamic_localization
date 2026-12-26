@@ -1,3 +1,19 @@
+## 0.10.0
+
+- `Localizer.missingPluralCases(locale)` lists the keys of exactly that locale whose `plural` or
+  `selectordinal` has no case for a form the language has, each with a sentence that names the
+  forms and a number for each: `plural of {count} has no case for few (2), many (0)`. Such a
+  message parses and every number gets a text, the `other` case, so neither the constructor nor
+  `update` refuses it; a Polish message with the two cases of its English original writes
+  "5 pliki". This is the check for it, for the same test as `missingKeys`, `extraKeys` and
+  `differingArguments`.
+- A number goes through a block the way `t` takes it: an exact case (`=1`) covers its number,
+  and the rule names the form of what is left after an `offset:`. The rules are the ones `t`
+  uses for the locale, the ones given to the constructor included.
+- The whole numbers from 0 to 200 are tried. `numbers:` takes others, for example a million for
+  the `many` of French and Spanish, or `1.5` for the form Czech has for fractions.
+- Nothing changes in what `update` accepts or in what `t` writes.
+
 ## 0.9.0
 
 - `update(locale, messages, removed: [...])` takes the keys the server no longer has for the
