@@ -49,6 +49,11 @@ void main() {
   print('plural forms without a case in de: ${l10n.missingPluralCases('de')}');
   // And no German select has a case the English message does not have.
   print('select cases nobody passes in de: ${l10n.unknownSelectCases('de')}');
+  // Nor a plural case with a name no number is given, such as "One".
+  print(
+    'plural cases no number reaches in de: '
+    '${l10n.unreachablePluralCases('de')}',
+  );
 
   // Where a text comes from: the locale it is in, and whether it is there
   // only because of the fallback locale.
