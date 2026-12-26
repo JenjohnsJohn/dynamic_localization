@@ -263,9 +263,9 @@ l10n.originOf('cart.checkout'); // MessageOrigin(de, updated) - downloaded
 
 ## Checking the shipped messages
 
-Five questions about the messages of a locale. Four are answered against the fallback locale,
+Six questions about the messages of a locale. Four are answered against the fallback locale,
 which is the one every key exists in; `missingPluralCases` against the plural rules of the
-language:
+language, and `unreachablePluralCases` by the names of the cases alone:
 
 ```dart
 final l10n = Localizer(locale: 'en', messages: shipped); // en, de, de-AT and pl
@@ -279,6 +279,8 @@ l10n.missingPluralCases('pl');
 l10n.unknownSelectCases('de');
 // {reply: select of {gender} has the case weiblich that en does not have (en has female, male)}
 // - the case is never chosen
+l10n.unreachablePluralCases('de');
+// {inbox: plural of {count} has the case One that no number reaches} - "One" is not "one"
 ```
 
 - `missingKeys` lists what a reader of the locale still sees in the fallback language. It looks
@@ -307,6 +309,14 @@ l10n.unknownSelectCases('de');
   cases are compared by argument, over every `select` of the message. A case the translation
   leaves out is not listed, because `other` writes it and some languages need no word of their
   own there; neither is a `select` on an argument the fallback locale has none on.
+- `unreachablePluralCases` lists the keys of exactly that locale whose `plural` or
+  `selectordinal` has a case no number is given. A number gets the exact case written as the
+  number itself (`=1`), then the case of its form (`one`, `few`, ...), then `other`; any other
+  name parses and is never chosen. That is `One` or `on` for `one`, `1` for `=1`, and `=01` or
+  `=1.0`, which are not how a number is written. Whether the language has the form is not
+  asked, so `few` in an English message is not listed. The fallback locale has an answer of
+  its own here too. A message with `One{...}` in place of `one{...}` is usually in this list
+  and in the one of `missingPluralCases`.
 - All but `missingPluralCases` read the messages that are there now, downloaded ones included,
   and call nothing the app passed in. After an update of the fallback locale that changes the
   arguments or the cases of a key, `differingArguments` and `unknownSelectCases` list the
@@ -321,7 +331,7 @@ fraction, which is `many` in Czech and Lithuanian. A message that leaves a case 
 because its text would be the one of `other`, is listed as well; the list is for a person to
 read.
 
-A test over the files the app ships keeps the five empty, or as short as the team allows:
+A test over the files the app ships keeps the six empty, or as short as the team allows:
 
 ```dart
 test('the German file fits the English one', () {
@@ -332,6 +342,8 @@ test('the German file fits the English one', () {
   expect(l10n.unknownSelectCases('de'), isEmpty);
   expect(l10n.missingPluralCases('de'), isEmpty);
   expect(l10n.missingPluralCases('en'), isEmpty);
+  expect(l10n.unreachablePluralCases('de'), isEmpty);
+  expect(l10n.unreachablePluralCases('en'), isEmpty);
 });
 ```
 
@@ -355,6 +367,9 @@ dart pub add dynamic_localization
 
 `plural`, `selectordinal` and `select` need an `other` case and can be nested. Messages are given as maps, one per
 locale; nested maps become dotted keys (`cart.items`).
+
+A case of a `plural` or `selectordinal` is `=n`, one of `zero`, `one`, `two`, `few`, `many`, or
+`other`. A case with another name parses and is never chosen; `unreachablePluralCases` lists it.
 
 Plural categories follow the cardinal rules of CLDR 49 for every language in its table, 225
 language codes. A locale uses the rule of its language (`de-AT` counts like `de`); European
@@ -496,6 +511,13 @@ l10n.locale = l10n.pickLocale(
   is often right: a language with one word for "his", "her" and "their" writes `other` alone. A
   case nobody passes is never right, so `unknownSelectCases` lists that and nothing else, and a
   test can keep the list empty without a list of exceptions.
+- **A plural case with an unknown name is reported, not rejected.** Refusing `One{...}` in the
+  parser would be the stricter choice, and it would turn messages that are accepted today into
+  errors: at the start of the app for shipped ones, in `update` for downloaded ones. The page
+  such a message gives is readable, the `other` text, so it is treated like a missing form:
+  applied, and listed by `unreachablePluralCases`. A rule of the app is taken to answer with
+  one of the six categories; one that answers with a name of its own reaches a case this
+  check lists.
 - **One bad message does not block the rest.** Translators fix texts one at a time; an update is
   applied per key and the report says which keys did not make it.
 - **Nothing throws while a page is built.** A missing key is returned as the key, a missing argument
