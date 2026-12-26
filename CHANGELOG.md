@@ -20,6 +20,13 @@
   Cases are compared by argument over every `select` of the message. A case the translation
   leaves out is not listed, and neither is a `select` on an argument the fallback locale has
   none on. Empty for the fallback locale.
+- `Localizer.unreachablePluralCases(locale)` lists the keys of exactly that locale whose
+  `plural` or `selectordinal` has a case that no number is given:
+  `plural of {count} has the case One that no number reaches`. A case is `=n` written as the
+  number is, one of the six categories, or `other`; `One`, `on`, `1`, `=01` and `=1.0` parse
+  and are never chosen. Whether the language has the category is not asked, and a rule of the
+  app is taken to answer with one of the six. `Pattern.unreachableCases` (in `src/`) has the
+  sentences of one message.
 - `Pattern.selectCases` (in `src/`) has the case names of a message's `select` blocks by argument.
 - Nothing changes in what `update` accepts or in what `t` writes.
 

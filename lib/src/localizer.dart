@@ -719,6 +719,41 @@ class Localizer {
     return missing;
   }
 
+  /// Keys with a message in exactly [locale] whose `plural` or
+  /// `selectordinal` has a case that no number reaches, each with a
+  /// sentence that names the cases:
+  /// `plural of {count} has the case One that no number reaches`. In the
+  /// order of the locale's messages; two blocks of one message are joined
+  /// by `; `.
+  ///
+  /// A number gets the exact case written as the number itself (`=1`),
+  /// then the case of its form (`zero`, `one`, `two`, `few`, `many`), then
+  /// `other`. The parser takes any other name as well, and
+  /// such a case is never chosen: `One` or `on` for `one`, `1` for `=1`,
+  /// `=01` or `=1.0`, which are not how a number is written. The message
+  /// parses, [update] accepts it, and the text of the case is never shown.
+  ///
+  /// Whether the language has the form is not asked: `few` in an English
+  /// message is not listed, because a rule given to the constructor may
+  /// name it. A rule is taken to answer with one of the six categories, as
+  /// the built-in ones do; a rule of the app that answers `dual` does reach
+  /// a case of that name, and the case is listed all the same.
+  /// [missingPluralCases] is the other half; a message with `One{...}` in
+  /// place of `one{...}` is usually in both lists.
+  ///
+  /// Like [missingPluralCases] this asks nothing of the fallback locale, so
+  /// the fallback locale has an answer too. Parents are not looked at.
+  /// Follows the messages that are there now, downloaded ones included.
+  /// Empty for a locale without messages. Calls nothing the app passed in.
+  Map<String, String> unreachablePluralCases(String locale) {
+    final unreachable = <String, String>{};
+    (_messages[_normalise(locale)] ?? const {}).forEach((key, pattern) {
+      final dead = pattern.unreachableCases;
+      if (dead.isNotEmpty) unreachable[key] = dead.join('; ');
+    });
+    return unreachable;
+  }
+
   /// Keys with a message in exactly [locale] whose `select` has a case the
   /// same key in the fallback locale does not have, each with a sentence
   /// that names the cases and the ones the fallback locale has:
