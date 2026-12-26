@@ -283,6 +283,10 @@ l10n.unreachablePluralCases('de');
 // {inbox: plural of {count} has the case One that no number reaches} - "One" is not "one"
 ```
 
+`checks()` in the [example](example/dynamic_localization_example.dart) asks the six of files with
+one slip each and prints these answers; test/shipped_checks_test.dart keeps the sentences as
+they are written here.
+
 - `missingKeys` lists what a reader of the locale still sees in the fallback language. It looks
   at the locale and its parents, as `t` does: `de-AT` is missing only what `de` does not have
   either.
