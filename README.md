@@ -351,6 +351,44 @@ test('the German file fits the English one', () {
 });
 ```
 
+### All of them in one call
+
+`check()` asks the six of every locale that has a message and puts what they find in one list,
+so the test needs no list of locales and a locale added next month is covered on the day its
+file arrives:
+
+```dart
+test('the shipped messages fit together', () {
+  final l10n = Localizer(locale: 'en', messages: shipped);
+  expect(l10n.check().findings, isEmpty);
+});
+```
+
+A finding has its `locale`, its `key`, the `check` that found it and a `sentence`, and prints
+as one line. The report prints as all of them, which is what a failed test shows:
+
+```text
+11 findings in de, en, pl
+de/cart.checkout: No message, shown in en
+de/cart.pay: Not a key of en
+de/greeting: Arguments {nmae} differ from {name} in en
+de/inbox: plural of {count} has no case for one (1)
+de/inbox: plural of {count} has the case One that no number reaches
+de/reply: select of {gender} has the case weiblich that en does not have (en has female, male)
+pl/greeting: No message, shown in en
+...
+```
+
+- Every check counts what its method counts, with the same sentences; a missing and an extra
+  key, which have none there, say which locale has or lacks the key. A slip the methods list
+  twice is here twice: the `One` of `de/inbox` above.
+- `only:` names the checks to ask. An app that ships a language before it is fully translated
+  leaves `Check.missingKey` out: `check(only: Check.values.toSet()..remove(Check.missingKey))`.
+- `numbers:` goes to `missingPluralCases`.
+- `report.of(Check.extraKey)` and `report.forLocale('de')` narrow the list afterwards, and
+  `report.locales` says which locales were looked at. A locale without a message is not one of
+  them, so a file that was never loaded shows as an absent locale, not as a finding.
+
 ## Install
 
 ```sh
