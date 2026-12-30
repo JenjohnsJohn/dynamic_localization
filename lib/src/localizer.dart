@@ -936,16 +936,25 @@ class Localizer {
   /// methods: a renamed key is missing and extra, and a case written `One`
   /// is unreachable and leaves `one` without a case.
   ///
-  /// [only] names the checks to ask when not all six are wanted, for
-  /// example without [Check.missingKey] in an app that ships a language
-  /// before it is fully translated. [numbers] are passed to
+  /// [without] names the checks to leave out, for example
+  /// [Check.missingKey] in an app that ships a language before it is fully
+  /// translated; a check added to the package later is then asked as well.
+  /// [only] names the checks to ask when a few are wanted. With both, a
+  /// check named in each is left out. [numbers] are passed to
   /// [missingPluralCases].
   ///
   /// Follows the messages that are there now, downloaded ones included.
   /// The fallback locale is one of the locales; only the two checks that
   /// ask nothing of it can find something there.
-  CheckReport check({Set<Check>? only, Iterable<num>? numbers}) {
-    final asked = only ?? Check.values.toSet();
+  CheckReport check({
+    Set<Check>? only,
+    Set<Check> without = const {},
+    Iterable<num>? numbers,
+  }) {
+    final asked = {
+      for (final check in only ?? Check.values)
+        if (!without.contains(check)) check,
+    };
     final tried = numbers?.toList();
     final known = locales;
     final findings = <Finding>[];
