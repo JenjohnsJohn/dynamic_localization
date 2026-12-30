@@ -218,15 +218,96 @@ void main() {
     });
 
     test('without missingKey a half translated locale is clean', () {
-      final all = Check.values.toSet()..remove(Check.missingKey);
-      final report = Localizer(
+      final half = Localizer(
         locale: 'en',
         messages: {
           'en': shipped['en']!,
           'de': {'greeting': 'Hallo {name}!'},
         },
-      ).check(only: all);
-      expect(report.isClean, isTrue);
+      );
+      expect(half.check().of(Check.missingKey), hasLength(4));
+      expect(half.check(without: {Check.missingKey}).isClean, isTrue);
+      final all = Check.values.toSet()..remove(Check.missingKey);
+      expect(half.check(only: all).isClean, isTrue);
+    });
+
+    test('without: leaves the named checks out and asks every other', () {
+      final whole = l10n.check();
+      for (final check in Check.values) {
+        final rest = l10n.check(without: {check});
+        expect(rest.of(check), isEmpty, reason: '$check');
+        expect(rest.findings, [
+          for (final finding in whole.findings)
+            if (finding.check != check) finding,
+        ], reason: '$check');
+        expect(rest.locales, whole.locales);
+      }
+      final two = l10n.check(
+        without: {Check.missingKey, Check.missingPluralCase},
+      );
+      expect(
+        [for (final f in two.findings) '${f.locale}/${f.key}'],
+        ['de/cart.pay', 'de/greeting', 'de/inbox', 'de/reply'],
+      );
+    });
+
+    test('without: nothing named is the whole report, all six is none', () {
+      expect(l10n.check(without: {}).findings, l10n.check().findings);
+      final none = l10n.check(without: Check.values.toSet());
+      expect(none.isClean, isTrue);
+      expect(none.locales, ['de', 'en', 'pl']);
+    });
+
+    test('without: and only: together, a check named in both is left out', () {
+      final report = l10n.check(
+        only: {Check.extraKey, Check.differingArguments},
+        without: {Check.extraKey},
+      );
+      expect(
+        [for (final f in report.findings) f.check],
+        [Check.differingArguments],
+      );
+      // A check that only: did not name is not brought in by without:.
+      expect(
+        l10n
+            .check(only: {Check.extraKey}, without: {Check.missingKey})
+            .findings,
+        l10n.check(only: {Check.extraKey}).findings,
+      );
+      expect(
+        l10n.check(only: {Check.extraKey}, without: {Check.extraKey}).isClean,
+        isTrue,
+      );
+    });
+
+    test('without: keeps numbers: for the checks that are asked', () {
+      final french = Localizer(
+        locale: 'en',
+        messages: {
+          'en': {'files': '{count, plural, one{# file} other{# files}}'},
+          'fr': {'files': '{count, plural, one{# fichier} other{# fichiers}}'},
+        },
+      );
+      expect(french.check(without: {Check.missingKey}).isClean, isTrue);
+      final million = french.check(
+        without: {Check.missingKey},
+        numbers: [1000000],
+      );
+      expect(million.of(Check.missingPluralCase), hasLength(1));
+      expect(
+        french
+            .check(without: {Check.missingPluralCase}, numbers: [1000000])
+            .isClean,
+        isTrue,
+      );
+    });
+
+    test('without: does not change the set it is given', () {
+      final out = {Check.missingKey};
+      final only = {Check.missingKey, Check.extraKey};
+      l10n.check(only: only, without: out);
+      expect(out, {Check.missingKey});
+      expect(only, {Check.missingKey, Check.extraKey});
     });
 
     test('numbers: reach the forms the default numbers do not', () {

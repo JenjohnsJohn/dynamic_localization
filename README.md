@@ -335,19 +335,13 @@ fraction, which is `many` in Czech and Lithuanian. A message that leaves a case 
 because its text would be the one of `other`, is listed as well; the list is for a person to
 read.
 
-A test over the files the app ships keeps the six empty, or as short as the team allows:
+A test over the files the app ships keeps the six empty. `check()`, below, asks all of them of
+every locale in one line; the methods are for a test that looks at one question or one locale:
 
 ```dart
-test('the German file fits the English one', () {
+test('nothing in the German file is left over from a rename', () {
   final l10n = Localizer(locale: 'en', messages: shipped);
   expect(l10n.extraKeys('de'), isEmpty);
-  expect(l10n.missingKeys('de'), isEmpty);
-  expect(l10n.differingArguments('de'), isEmpty);
-  expect(l10n.unknownSelectCases('de'), isEmpty);
-  expect(l10n.missingPluralCases('de'), isEmpty);
-  expect(l10n.missingPluralCases('en'), isEmpty);
-  expect(l10n.unreachablePluralCases('de'), isEmpty);
-  expect(l10n.unreachablePluralCases('en'), isEmpty);
 });
 ```
 
@@ -382,8 +376,10 @@ pl/greeting: No message, shown in en
 - Every check counts what its method counts, with the same sentences; a missing and an extra
   key, which have none there, say which locale has or lacks the key. A slip the methods list
   twice is here twice: the `One` of `de/inbox` above.
-- `only:` names the checks to ask. An app that ships a language before it is fully translated
-  leaves `Check.missingKey` out: `check(only: Check.values.toSet()..remove(Check.missingKey))`.
+- `without:` names the checks to leave out. An app that ships a language before it is fully
+  translated asks `check(without: {Check.missingKey})`, and a check a later version of the
+  package adds is asked as well. `only:` names the checks to ask when a few are wanted; a check
+  named in both is left out.
 - `numbers:` goes to `missingPluralCases`.
 - `report.of(Check.extraKey)` and `report.forLocale('de')` narrow the list afterwards, and
   `report.locales` says which locales were looked at. A locale without a message is not one of

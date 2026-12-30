@@ -7,8 +7,9 @@
   the report prints the count, the locales and a line for each finding.
 - Every check counts what its method counts and uses its sentences. A missing key says
   `No message, shown in en` and an extra one `Not a key of en`.
-- `only:` names the checks to ask, for example all but `Check.missingKey` in an app that ships
-  a language before it is fully translated. `numbers:` goes to `missingPluralCases`.
+- `without:` names the checks to leave out, for example `Check.missingKey` in an app that ships
+  a language before it is fully translated: `check(without: {Check.missingKey})`. `only:` names
+  the checks to ask; a check named in both is left out. `numbers:` goes to `missingPluralCases`.
 - `CheckReport.of(check)` and `CheckReport.forLocale(locale)` narrow the findings;
   `CheckReport.locales` has the locales that were looked at.
 - Nothing changes in the six methods, in what `update` accepts or in what `t` writes.
