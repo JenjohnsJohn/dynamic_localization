@@ -4,6 +4,9 @@ library;
 export 'src/cldr_rule.dart' show pluralRuleFromCldr;
 export 'src/localizer.dart'
     show
+        Check,
+        CheckReport,
+        Finding,
         Localizer,
         MessageOrigin,
         NumberFormatter,
