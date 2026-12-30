@@ -149,6 +149,121 @@ class MessageOrigin {
       '${updated ? ', updated' : ''})';
 }
 
+/// One of the six questions [Localizer.check] asks about the messages of a
+/// locale. Each has a method of its own on [Localizer] that says what
+/// counts.
+enum Check {
+  /// A key of the fallback locale without a message:
+  /// [Localizer.missingKeys].
+  missingKey,
+
+  /// A key the fallback locale does not have: [Localizer.extraKeys].
+  extraKey,
+
+  /// Other arguments than in the fallback locale:
+  /// [Localizer.differingArguments].
+  differingArguments,
+
+  /// A plural form of the language without a case:
+  /// [Localizer.missingPluralCases].
+  missingPluralCase,
+
+  /// A plural case that no number reaches:
+  /// [Localizer.unreachablePluralCases].
+  unreachablePluralCase,
+
+  /// A `select` case the fallback locale does not have:
+  /// [Localizer.unknownSelectCases].
+  unknownSelectCase,
+}
+
+/// One thing [Localizer.check] found: a key of a locale and what is wrong
+/// with it.
+class Finding {
+  const Finding({
+    required this.locale,
+    required this.key,
+    required this.check,
+    required this.sentence,
+  });
+
+  /// The locale the finding is about, written like [Localizer.locale].
+  final String locale;
+
+  /// The dotted key of the message.
+  final String key;
+
+  /// The question that found it.
+  final Check check;
+
+  /// What is wrong, as the method of the check words it:
+  /// `plural of {count} has no case for few (2), many (0)`. For a missing
+  /// and an extra key, which have no sentence there, it says which locale
+  /// has or lacks the key.
+  final String sentence;
+
+  @override
+  bool operator ==(Object other) =>
+      other is Finding &&
+      other.locale == locale &&
+      other.key == key &&
+      other.check == check &&
+      other.sentence == sentence;
+
+  @override
+  int get hashCode => Object.hash(locale, key, check, sentence);
+
+  /// `de/greeting: Arguments {nmae} differ from {name} in en`
+  @override
+  String toString() => '$locale/$key: $sentence';
+}
+
+/// What [Localizer.check] found in the messages of every locale.
+class CheckReport {
+  CheckReport(List<Finding> findings, List<String> locales)
+    : findings = List.unmodifiable(findings),
+      locales = List.unmodifiable(locales);
+
+  /// Every finding: locale by locale in alphabetical order, within a locale
+  /// in the order of [Check], within a check in the order of its method.
+  /// Not modifiable.
+  final List<Finding> findings;
+
+  /// The locales that were looked at, in alphabetical order. A locale
+  /// without a message is not among them and has no findings.
+  final List<String> locales;
+
+  /// Whether nothing was found.
+  bool get isClean => findings.isEmpty;
+
+  /// The findings of one check.
+  List<Finding> of(Check check) => [
+    for (final finding in findings)
+      if (finding.check == check) finding,
+  ];
+
+  /// The findings of one locale, however it is written (`de_AT`).
+  List<Finding> forLocale(String locale) {
+    final target = Localizer._normalise(locale);
+    return [
+      for (final finding in findings)
+        if (finding.locale == target) finding,
+    ];
+  }
+
+  /// A line with the count and the locales, then a line for each finding,
+  /// for the message of a failed test.
+  @override
+  String toString() {
+    final where = locales.isEmpty ? 'no locale' : locales.join(', ');
+    if (findings.isEmpty) return 'Nothing found in $where';
+    final count = findings.length == 1
+        ? '1 finding'
+        : '${findings.length} findings';
+    return ['$count in $where', ...findings].join('\n');
+  }
+}
+
 /// Writes [value] for a reader of [locale], for example with the
 /// `NumberFormat` of package `intl`. See `Localizer(formatNumber: ...)`.
 ///
@@ -803,6 +918,75 @@ class Localizer {
       if (problems.isNotEmpty) unknown[key] = problems.join('; ');
     });
     return unknown;
+  }
+
+  /// The six checks over every locale that has a message, in one report:
+  /// [missingKeys], [extraKeys], [differingArguments], [missingPluralCases],
+  /// [unreachablePluralCases] and [unknownSelectCases].
+  ///
+  /// For a test over the files the app ships, which then needs no list of
+  /// its locales and does not go out of date when a check is added to the
+  /// test of one locale and not of the next:
+  /// `expect(l10n.check().findings, isEmpty)`.
+  ///
+  /// Each check counts what its own method counts, and its sentences are
+  /// the ones of that method. A regional locale (`de-AT`) is asked like any
+  /// other: it is missing only what its parents lack as well, and the other
+  /// five look at its own messages. A slip can be found twice, as with the
+  /// methods: a renamed key is missing and extra, and a case written `One`
+  /// is unreachable and leaves `one` without a case.
+  ///
+  /// [only] names the checks to ask when not all six are wanted, for
+  /// example without [Check.missingKey] in an app that ships a language
+  /// before it is fully translated. [numbers] are passed to
+  /// [missingPluralCases].
+  ///
+  /// Follows the messages that are there now, downloaded ones included.
+  /// The fallback locale is one of the locales; only the two checks that
+  /// ask nothing of it can find something there.
+  CheckReport check({Set<Check>? only, Iterable<num>? numbers}) {
+    final asked = only ?? Check.values.toSet();
+    final tried = numbers?.toList();
+    final known = locales;
+    final findings = <Finding>[];
+    for (final locale in known) {
+      void add(Check check, Map<String, String> found) {
+        found.forEach((key, sentence) {
+          findings.add(
+            Finding(locale: locale, key: key, check: check, sentence: sentence),
+          );
+        });
+      }
+
+      if (asked.contains(Check.missingKey)) {
+        add(Check.missingKey, {
+          for (final key in missingKeys(locale))
+            key: 'No message, shown in $fallbackLocale',
+        });
+      }
+      if (asked.contains(Check.extraKey)) {
+        add(Check.extraKey, {
+          for (final key in extraKeys(locale))
+            key: 'Not a key of $fallbackLocale',
+        });
+      }
+      if (asked.contains(Check.differingArguments)) {
+        add(Check.differingArguments, differingArguments(locale));
+      }
+      if (asked.contains(Check.missingPluralCase)) {
+        add(
+          Check.missingPluralCase,
+          missingPluralCases(locale, numbers: tried),
+        );
+      }
+      if (asked.contains(Check.unreachablePluralCase)) {
+        add(Check.unreachablePluralCase, unreachablePluralCases(locale));
+      }
+      if (asked.contains(Check.unknownSelectCase)) {
+        add(Check.unknownSelectCase, unknownSelectCases(locale));
+      }
+    }
+    return CheckReport(findings, known);
   }
 
   /// The locales that have at least one message, in alphabetical order and

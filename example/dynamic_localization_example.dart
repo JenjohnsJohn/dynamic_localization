@@ -115,7 +115,8 @@ void main() {
 }
 
 /// The six questions about the shipped messages, asked of files with one
-/// slip each. A test of the app asks the same and expects empty lists.
+/// slip each. A test of the app asks the same and expects empty lists, or
+/// calls `check()` and expects no findings.
 void checks() {
   final l10n = Localizer(
     locale: 'en',
@@ -165,6 +166,8 @@ void checks() {
   // The German "One" is in this list as well: no case is left for 1.
   show('plural forms without a case in de', l10n.missingPluralCases('de'));
   show('plural forms without a case in pl', l10n.missingPluralCases('pl'));
+  // All six for every locale in one call, as a test of the app asks them.
+  print(l10n.check());
   // What a reader sees until the files are fixed.
   l10n.locale = 'de';
   print(l10n.t('inbox', args: {'count': 1}));

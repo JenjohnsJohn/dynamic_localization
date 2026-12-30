@@ -1,3 +1,18 @@
+## 0.11.0
+
+- `Localizer.check()` asks the six checks of every locale that has a message and returns one
+  `CheckReport`: `expect(l10n.check().findings, isEmpty)` is the whole test over the shipped
+  files, without a list of locales. A `Finding` has its `locale`, `key`, `check` (the new enum
+  `Check`) and `sentence`, and prints as `de/greeting: Arguments {nmae} differ from {name} in en`;
+  the report prints the count, the locales and a line for each finding.
+- Every check counts what its method counts and uses its sentences. A missing key says
+  `No message, shown in en` and an extra one `Not a key of en`.
+- `only:` names the checks to ask, for example all but `Check.missingKey` in an app that ships
+  a language before it is fully translated. `numbers:` goes to `missingPluralCases`.
+- `CheckReport.of(check)` and `CheckReport.forLocale(locale)` narrow the findings;
+  `CheckReport.locales` has the locales that were looked at.
+- Nothing changes in the six methods, in what `update` accepts or in what `t` writes.
+
 ## 0.10.0
 
 - `Localizer.missingPluralCases(locale)` lists the keys of exactly that locale whose `plural` or
