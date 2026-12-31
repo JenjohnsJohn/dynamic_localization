@@ -187,7 +187,7 @@ Map<String, Object?>? _read(File file, String name, List<String> problems) {
     return null;
   }
   final before = problems.length;
-  final count = _walk(decoded, '', name, problems);
+  final count = _walk(decoded, '', name, problems, <String>{});
   if (problems.length > before) return null;
   if (count == 0) {
     problems.add('$name: no message');
@@ -197,25 +197,33 @@ Map<String, Object?>? _read(File file, String name, List<String> problems) {
 }
 
 /// Looks at every message of [tree] the way the constructor of [Localizer]
-/// does and returns how many there are.
+/// does and returns how many there are. [seen] has the keys so far: a key
+/// that a name with a dot and a group both lead to is a problem.
 int _walk(
   Map<String, Object?> tree,
   String prefix,
   String name,
   List<String> problems,
+  Set<String> seen,
 ) {
   var count = 0;
   tree.forEach((part, value) {
     final key = '$prefix$part';
     if (value is String) {
       count++;
+      if (!seen.add(key)) {
+        problems.add(
+          '$name: $key: Twice: a name with a dot and a group lead to the '
+          'same key',
+        );
+      }
       try {
         Pattern.parse(value);
       } on FormatException catch (error) {
         problems.add('$name: $key: ${error.message}');
       }
     } else if (value is Map<String, Object?>) {
-      count += _walk(value, '$key.', name, problems);
+      count += _walk(value, '$key.', name, problems, seen);
     } else {
       problems.add('$name: "$key" is neither text nor a group of messages');
     }
