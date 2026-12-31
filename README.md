@@ -433,6 +433,18 @@ de/terms: Empty, en has a text
   left alone. The plural rules are the built-in ones. An app with rules of its own, with
   `numbers:` to try, or with its messages in another shape asks `check()` in a test.
 
+To try it, `example/l10n` has three such files (`en.json`, `de.json`, `de-AT.json`) with a
+plural, an ordinal and a group. This repository's own CI runs the command over them as one
+step, the way an app would:
+
+```yaml
+- name: Check the message files
+  run: dart run dynamic_localization:check example/l10n
+```
+
+A step fails on any exit code other than 0, so a finding and a file that could not be checked
+both stop the build.
+
 ## Install
 
 ```sh
@@ -683,6 +695,7 @@ dart format --output=none --set-exit-if-changed .
 dart analyze --fatal-infos
 dart test
 dart run example/dynamic_localization_example.dart
+dart run dynamic_localization:check example/l10n
 ```
 
 To compare the built-in rules with a CLDR release, give the tool the two files of the release

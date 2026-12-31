@@ -1,0 +1,8 @@
+{
+  "greeting": "Hello {name}!",
+  "cart": {
+    "items": "{count, plural, =0{Your cart is empty} one{# item} other{# items}}",
+    "checkout": "Check out"
+  },
+  "queue": "{place, selectordinal, one{#st} two{#nd} few{#rd} other{#th}} in line"
+}
