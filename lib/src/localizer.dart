@@ -149,7 +149,7 @@ class MessageOrigin {
       '${updated ? ', updated' : ''})';
 }
 
-/// One of the six questions [Localizer.check] asks about the messages of a
+/// One of the seven questions [Localizer.check] asks about the messages of a
 /// locale. Each has a method of its own on [Localizer] that says what
 /// counts.
 enum Check {
@@ -175,6 +175,10 @@ enum Check {
   /// A `select` case the fallback locale does not have:
   /// [Localizer.unknownSelectCases].
   unknownSelectCase,
+
+  /// A message without a text where the fallback locale has one:
+  /// [Localizer.emptyMessages].
+  emptyMessage,
 }
 
 /// One thing [Localizer.check] found: a key of a locale and what is wrong
@@ -920,9 +924,47 @@ class Localizer {
     return unknown;
   }
 
-  /// The six checks over every locale that has a message, in one report:
+  /// Keys with a message in exactly [locale] that has no text, while the
+  /// same key in the fallback locale has one, each with a sentence:
+  /// `Empty, en has a text`, or `Only spaces, en has a text` for a message
+  /// of spaces, tabs or line breaks. In the order of the locale's messages.
+  ///
+  /// A file that comes out of a translation tool often has `""` for what
+  /// nobody has translated yet. Such a key is not missing: [t] finds the
+  /// message and writes it, so the reader gets a button without a label
+  /// where the fallback language would have been better, and
+  /// [missingKeys] does not list it. With arguments in the fallback text
+  /// [differingArguments] lists the key as well; without them this is the
+  /// only check that does.
+  ///
+  /// A message with an argument or a block has a text here, whatever its
+  /// cases write: `{n, plural, other{}}` is not listed. A message that is
+  /// empty in the fallback locale too is not listed either, because then
+  /// the app means it to be empty, and neither is a key the fallback
+  /// locale does not have, which [extraKeys] lists.
+  ///
+  /// Parents are not looked at: `de-AT` answers for its own messages.
+  /// Follows the messages that are there now, downloaded ones included;
+  /// [update] accepts an empty message. Empty for the fallback locale and
+  /// for a locale without messages. Calls nothing the app passed in.
+  Map<String, String> emptyMessages(String locale) {
+    final target = _normalise(locale);
+    final empty = <String, String>{};
+    if (target == fallbackLocale) return empty;
+    final reference = _messages[fallbackLocale] ?? const {};
+    (_messages[target] ?? const {}).forEach((key, pattern) {
+      final original = reference[key];
+      if (original == null || original.isBlank || !pattern.isBlank) return;
+      empty[key] =
+          '${pattern.isEmpty ? 'Empty' : 'Only spaces'}, '
+          '$fallbackLocale has a text';
+    });
+    return empty;
+  }
+
+  /// The seven checks over every locale that has a message, in one report:
   /// [missingKeys], [extraKeys], [differingArguments], [missingPluralCases],
-  /// [unreachablePluralCases] and [unknownSelectCases].
+  /// [unreachablePluralCases], [unknownSelectCases] and [emptyMessages].
   ///
   /// For a test over the files the app ships, which then needs no list of
   /// its locales and does not go out of date when a check is added to the
@@ -932,7 +974,7 @@ class Localizer {
   /// Each check counts what its own method counts, and its sentences are
   /// the ones of that method. A regional locale (`de-AT`) is asked like any
   /// other: it is missing only what its parents lack as well, and the other
-  /// five look at its own messages. A slip can be found twice, as with the
+  /// six look at its own messages. A slip can be found twice, as with the
   /// methods: a renamed key is missing and extra, and a case written `One`
   /// is unreachable and leaves `one` without a case.
   ///
@@ -993,6 +1035,9 @@ class Localizer {
       }
       if (asked.contains(Check.unknownSelectCase)) {
         add(Check.unknownSelectCase, unknownSelectCases(locale));
+      }
+      if (asked.contains(Check.emptyMessage)) {
+        add(Check.emptyMessage, emptyMessages(locale));
       }
     }
     return CheckReport(findings, known);
