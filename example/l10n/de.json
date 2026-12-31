@@ -1,0 +1,8 @@
+{
+  "greeting": "Hallo {name}!",
+  "cart": {
+    "items": "{count, plural, =0{Dein Warenkorb ist leer} one{# Artikel} other{# Artikel}}",
+    "checkout": "Zur Kasse"
+  },
+  "queue": "{place, selectordinal, other{#.}} in der Warteschlange"
+}
