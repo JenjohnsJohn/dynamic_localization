@@ -114,8 +114,9 @@ void main() {
   checks();
 }
 
-/// The six questions about the shipped messages, asked of files with one
-/// slip each. A test of the app asks the same and expects empty lists, or
+/// The seven questions about the shipped messages. Six are asked of files
+/// with one slip each, the seventh of a file as a translation tool can
+/// write it. A test of the app asks the same and expects empty lists, or
 /// calls `check()` and expects no findings.
 void checks() {
   final l10n = Localizer(
@@ -166,13 +167,24 @@ void checks() {
   // The German "One" is in this list as well: no case is left for 1.
   show('plural forms without a case in de', l10n.missingPluralCases('de'));
   show('plural forms without a case in pl', l10n.missingPluralCases('pl'));
-  // All six for every locale in one call, as a test of the app asks them.
+  // All of them for every locale in one call, as a test of the app asks them.
   print(l10n.check());
   // What a reader sees until the files are fixed.
   l10n.locale = 'de';
   print(l10n.t('inbox', args: {'count': 1}));
   l10n.locale = 'pl';
   print(l10n.t('files', args: {'count': 5}));
+
+  // A key nobody has translated yet, written as "" by the tool: it is not
+  // missing, so the reader gets a link without a text.
+  final exported = Localizer(
+    locale: 'en',
+    messages: {
+      'en': {'terms': 'Terms of use'},
+      'de': {'terms': ''},
+    },
+  );
+  show('messages without a text in de', exported.emptyMessages('de'));
 }
 
 /// The package has no number formats. The app says how a number is written;
