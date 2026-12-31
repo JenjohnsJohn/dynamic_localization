@@ -396,6 +396,42 @@ pl/greeting: No message, shown in en
   `report.locales` says which locales were looked at. A locale without a message is not one of
   them, so a file that was never loaded shows as an absent locale, not as a finding.
 
+### From the command line
+
+The same report without a test: for a CI step in an app that has no test over its files yet,
+and for whoever edits the files. The command reads a directory with one JSON file per locale,
+named after the locale (`en.json`, `de.json`, `de-AT.json`), and asks `check()`:
+
+```sh
+dart run dynamic_localization:check assets/l10n
+```
+
+```text
+4 findings in de, en
+de/cart.checkout: No message, shown in en
+de/cart.pay: Not a key of en
+de/greeting: Arguments {nmae} differ from {name} in en
+de/terms: Empty, en has a text
+```
+
+- The exit code is 0 when nothing was found, 1 when something was, with the report on stdout,
+  and 2 when the files were not checked, with the reasons on stderr.
+- `--fallback=de` names the fallback locale when it is not `en`. `--without=missingKey,extraKey`
+  and `--only=emptyMessage` are the `without:` and `only:` of `check()`, with the names of
+  `Check`. `--help` prints them.
+- Not checked means the app could not start with the files, or the answer would say less than
+  it seems to. A message that does not parse is listed with its file and key,
+  `de.json: cart.items: "plural" needs an "other" case`, and so is every other one: the
+  constructor stops at the first, the command reads on. The same for a value that is neither a
+  text nor a group, and for a file that is not a JSON object.
+- A file without a single message is not checked either (`de.json: no message`). `check()`
+  does not look at a locale without a message, so the empty file of a new language would
+  otherwise pass as "Nothing found". A missing file for the fallback locale and two files for
+  one locale (`de-AT.json`, `de_at.json`) are refused for the same reason.
+- Only the `.json` files directly in the directory are read; other files and folders in it are
+  left alone. The plural rules are the built-in ones. An app with rules of its own, with
+  `numbers:` to try, or with its messages in another shape asks `check()` in a test.
+
 ## Install
 
 ```sh
@@ -625,6 +661,8 @@ l10n.locale = l10n.pickLocale(
 - With `build`, a download is only as good as the build that made it: an app update drops all of
   them, also for locales whose shipped texts did not change. That costs one download per locale.
 - `FileUpdateStore` needs `dart:io`. On the web use `MemoryUpdateStore` or your own `UpdateStore`.
+- The command reads one directory of `<locale>.json` files. It does not read `.arb` files, a
+  file that holds several locales, or folders inside the directory.
 
 ## Roadmap
 
