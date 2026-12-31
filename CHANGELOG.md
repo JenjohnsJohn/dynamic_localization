@@ -11,6 +11,16 @@
   A test with `expect(l10n.check().findings, isEmpty)` can fail after this update where a
   shipped file has such a message; `check(without: {Check.emptyMessage})` leaves it out. An
   exhaustive `switch` over `Check` needs the new case.
+- `dart run dynamic_localization:check <directory>` asks `check()` of a directory with one
+  `<locale>.json` per locale and prints the report. The exit code is 0 when nothing was found,
+  1 when something was, and 2 when the files were not checked. `--fallback=<locale>`,
+  `--without=<checks>` and `--only=<checks>` are the fallback locale and the `without:` and
+  `only:` of `check()`. For a CI step in an app that has no test over its files yet.
+- With exit code 2 the command says why on stderr: every message that does not parse, with its
+  file and key (the constructor of `Localizer` stops at the first), a value that is neither a
+  text nor a group, a file that is not a JSON object or has no message, no file for the
+  fallback locale, two files for one locale. The package still has no dependencies; the
+  command is `bin/check.dart` and uses `dart:io`, the library does not.
 - Nothing changes in what `update` accepts or in what `t` writes: an update can still bring an
   empty message.
 
