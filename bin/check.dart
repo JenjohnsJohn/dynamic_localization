@@ -1,0 +1,228 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:dynamic_localization/src/localizer.dart';
+import 'package:dynamic_localization/src/pattern.dart';
+
+/// `dart run dynamic_localization:check <directory>`: the checks of
+/// `Localizer.check()` over a directory of `<locale>.json` files.
+/// `--help` says the rest.
+void main(List<String> arguments) {
+  exitCode = runCheck(arguments, out: stdout, err: stderr);
+}
+
+/// What `dart run dynamic_localization:check --help` prints.
+final String checkUsage = [
+  'Checks the message files of a directory, one <locale>.json per locale.',
+  '',
+  'Usage: dart run dynamic_localization:check [options] <directory>',
+  '',
+  '  --fallback=<locale>   The locale every key exists in (default: en).',
+  '  --without=<checks>    Checks to leave out, separated by commas.',
+  '  --only=<checks>       The checks to ask; a check named in both is',
+  '                        left out.',
+  '  -h, --help            Prints this text.',
+  '',
+  'Checks: ${Check.values.map((check) => check.name).join(', ')}.',
+  '',
+  'Exit code 0: nothing found. 1: something found, one line for each.',
+  '2: not checked, because of the options, the directory or a file the',
+  'app could not start with.',
+].join('\n');
+
+/// The command: reads every `<locale>.json` of a
+/// directory and asks [Localizer.check] about them. Returns the exit code.
+///
+/// The report goes to [out], as [CheckReport] prints it. With exit code 2
+/// nothing was checked and [err] has a line for each reason: an option that
+/// is not known, a directory or a fallback file that is not there, a file
+/// that is not a JSON object or has no message, and every message the
+/// constructor of [Localizer] would throw for. All of them are listed, not
+/// only the first. Never throws.
+int runCheck(
+  List<String> arguments, {
+  required StringSink out,
+  required StringSink err,
+}) {
+  var fallback = 'en';
+  Set<Check>? only;
+  var without = <Check>{};
+  final paths = <String>[];
+  final mistakes = <String>[];
+
+  Set<Check> checks(String names) {
+    final found = <Check>{};
+    for (final name in names.split(',').map((name) => name.trim())) {
+      if (name.isEmpty) continue;
+      final check = Check.values.where((check) => check.name == name);
+      if (check.isEmpty) {
+        mistakes.add(
+          'Unknown check "$name" '
+          '(${Check.values.map((check) => check.name).join(', ')})',
+        );
+      } else {
+        found.add(check.single);
+      }
+    }
+    return found;
+  }
+
+  for (var i = 0; i < arguments.length; i++) {
+    final argument = arguments[i];
+    if (argument == '-h' || argument == '--help') {
+      out.writeln(checkUsage);
+      return 0;
+    }
+    if (!argument.startsWith('-') || argument == '-') {
+      paths.add(argument);
+      continue;
+    }
+    final cut = argument.indexOf('=');
+    final name = cut < 0 ? argument : argument.substring(0, cut);
+    if (!const {'--fallback', '--without', '--only'}.contains(name)) {
+      mistakes.add('Unknown option "$name"');
+      continue;
+    }
+    String? value;
+    if (cut >= 0) {
+      value = argument.substring(cut + 1);
+    } else if (i + 1 < arguments.length && !arguments[i + 1].startsWith('-')) {
+      value = arguments[++i];
+    }
+    if (value == null || value.trim().isEmpty) {
+      mistakes.add('"$name" needs a value');
+    } else if (name == '--fallback') {
+      fallback = value;
+    } else if (name == '--without') {
+      without = {...without, ...checks(value)};
+    } else {
+      only = {...?only, ...checks(value)};
+    }
+  }
+  if (paths.length != 1) {
+    mistakes.add(
+      paths.isEmpty
+          ? 'No directory given'
+          : 'One directory at a time: ${paths.join(', ')}',
+    );
+  }
+  if (mistakes.isNotEmpty) {
+    mistakes.forEach(err.writeln);
+    err.writeln('--help prints the options.');
+    return 2;
+  }
+
+  final path = paths.single;
+  final problems = <String>[];
+  final messages = <String, Map<String, Object?>>{};
+  final fileOf = <String, String>{};
+  try {
+    final directory = Directory(path);
+    if (!directory.existsSync()) {
+      err.writeln('No directory $path');
+      return 2;
+    }
+    final files = [
+      for (final entry in directory.listSync())
+        if (entry is File && entry.path.toLowerCase().endsWith('.json')) entry,
+    ]..sort((a, b) => a.path.compareTo(b.path));
+    if (files.isEmpty) {
+      err.writeln('No .json file in $path');
+      return 2;
+    }
+    for (final file in files) {
+      final name = file.path.split(RegExp(r'[/\\]')).last;
+      final locale = _normalise(name.substring(0, name.length - 5));
+      final earlier = fileOf[locale];
+      if (earlier != null) {
+        problems.add('$earlier and $name are both the locale $locale');
+        continue;
+      }
+      fileOf[locale] = name;
+      final tree = _read(file, name, problems);
+      if (tree != null) messages[locale] = tree;
+    }
+  } on FileSystemException catch (error) {
+    err.writeln('$path cannot be read: ${error.message}');
+    return 2;
+  }
+
+  final reference = _normalise(fallback);
+  if (!fileOf.containsKey(reference)) {
+    problems.add(
+      'No $reference.json in $path: the fallback locale has no file. '
+      'Pass --fallback=<locale> when it is another one.',
+    );
+  }
+  if (problems.isNotEmpty) {
+    err.writeln('Not checked:');
+    problems.forEach(err.writeln);
+    return 2;
+  }
+
+  final report = Localizer(
+    locale: reference,
+    fallbackLocale: reference,
+    messages: messages,
+  ).check(only: only, without: without);
+  out.writeln(report);
+  return report.isClean ? 0 : 1;
+}
+
+/// The messages of [file], or null with a line in [problems] for everything
+/// in it the app could not start with.
+Map<String, Object?>? _read(File file, String name, List<String> problems) {
+  final Object? decoded;
+  try {
+    decoded = jsonDecode(file.readAsStringSync());
+  } on FormatException catch (error) {
+    problems.add('$name: not JSON (${error.message})');
+    return null;
+  } on FileSystemException catch (error) {
+    problems.add('$name: cannot be read (${error.message})');
+    return null;
+  }
+  if (decoded is! Map<String, Object?>) {
+    problems.add('$name: not a JSON object');
+    return null;
+  }
+  final before = problems.length;
+  final count = _walk(decoded, '', name, problems);
+  if (problems.length > before) return null;
+  if (count == 0) {
+    problems.add('$name: no message');
+    return null;
+  }
+  return decoded;
+}
+
+/// Looks at every message of [tree] the way the constructor of [Localizer]
+/// does and returns how many there are.
+int _walk(
+  Map<String, Object?> tree,
+  String prefix,
+  String name,
+  List<String> problems,
+) {
+  var count = 0;
+  tree.forEach((part, value) {
+    final key = '$prefix$part';
+    if (value is String) {
+      count++;
+      try {
+        Pattern.parse(value);
+      } on FormatException catch (error) {
+        problems.add('$name: $key: ${error.message}');
+      }
+    } else if (value is Map<String, Object?>) {
+      count += _walk(value, '$key.', name, problems);
+    } else {
+      problems.add('$name: "$key" is neither text nor a group of messages');
+    }
+  });
+  return count;
+}
+
+/// A locale as [Localizer] writes it: `de_AT` is `de-at`.
+String _normalise(String locale) =>
+    locale.trim().replaceAll('_', '-').toLowerCase();
