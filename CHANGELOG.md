@@ -21,8 +21,15 @@
   text nor a group, a file that is not a JSON object or has no message, no file for the
   fallback locale, two files for one locale. The package still has no dependencies; the
   command is `bin/check.dart` and uses `dart:io`, the library does not.
-- Nothing changes in what `update` accepts or in what `t` writes: an update can still bring an
-  empty message.
+- A key that two entries of one map lead to, `{"cart.total": "...", "cart": {"total": "..."}}`,
+  is no longer decided by the order of the map. The constructor throws a `FormatException`
+  (`de/cart.total: Twice: a name with a dot and a group lead to the same key`), `update`
+  rejects that key with the same sentence, keeps its old text and does not record the version,
+  and the command lists it with exit code 2. Before, the entry that came later in the map won
+  and nothing said so. Shipped files with such a pair now stop the app at the constructor: take
+  one of the two entries out.
+- Apart from that, nothing changes in what `update` accepts or in what `t` writes: an update
+  can still bring an empty message.
 
 ## 0.11.0
 
