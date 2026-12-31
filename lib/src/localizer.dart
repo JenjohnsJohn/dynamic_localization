@@ -283,6 +283,8 @@ class Localizer {
   /// [messages] maps a locale (`en`, `de-AT`) to its messages. They are the
   /// ones shipped with the app, so a message that cannot be parsed throws a
   /// [FormatException] here, with its locale and key.
+  /// So does a key that two entries of one map lead to, a name with a dot
+  /// and a group: `{"cart.total": ..., "cart": {"total": ...}}`.
   ///
   /// [fallbackLocale] is the locale every key exists in. It is also the
   /// reference that updates are checked against.
@@ -341,7 +343,13 @@ class Localizer {
     }
     messages.forEach((locale, tree) {
       final table = _messages.putIfAbsent(_normalise(locale), () => {});
-      _flatten(tree).forEach((key, source) {
+      final twice = <String>{};
+      final flat = _flatten(tree, twice: twice);
+      if (twice.isNotEmpty) {
+        final key = (twice.toList()..sort()).first;
+        throw FormatException('$locale/$key: $_twice');
+      }
+      flat.forEach((key, source) {
         try {
           table[key] = Pattern.parse(source);
         } on FormatException catch (error) {
@@ -495,7 +503,10 @@ class Localizer {
   /// Each message is checked on its own and the others still apply:
   /// a message that cannot be parsed is rejected, and so is one that uses
   /// different arguments than the same key in the fallback locale, because
-  /// the calling code passes exactly those. A rejected key keeps its old text.
+  /// the calling code passes exactly those. A key that two entries of
+  /// [messages] lead to (`"cart.total"` and `"total"` inside `"cart"`) is
+  /// rejected as well, whatever the two texts are. A rejected key keeps its
+  /// old text.
   ///
   /// [version] is what the server calls the state these messages bring the
   /// locale to. It is recorded only when nothing was rejected: with a
@@ -540,8 +551,9 @@ class Localizer {
     final rejected = <String, String>{};
 
     final Map<String, String> flat;
+    final twice = <String>{};
     try {
-      flat = _flatten(messages);
+      flat = _flatten(messages, twice: twice);
     } on FormatException catch (error) {
       return UpdateReport(applied: const [], rejected: {'*': error.message});
     }
@@ -549,6 +561,10 @@ class Localizer {
     final accepted = <String, Pattern>{};
     final sources = <String, String>{};
     flat.forEach((key, source) {
+      if (twice.contains(key)) {
+        rejected[key] = _twice;
+        return;
+      }
       final Pattern pattern;
       try {
         pattern = Pattern.parse(source);
@@ -1138,17 +1154,34 @@ class Localizer {
   static String _list(Set<String> names) =>
       '{${(names.toList()..sort()).join(', ')}}';
 
+  /// What a key says that two entries of one map lead to.
+  static const _twice =
+      'Twice: a name with a dot and a group lead to the same key';
+
+  /// The messages of [tree] under their dotted keys. A key that two entries
+  /// lead to, `{"cart.total": ..., "cart": {"total": ...}}`, is added to
+  /// [twice]; which of the two texts it has here is left open.
   static Map<String, String> _flatten(
-    Map<String, Object?> tree, [
+    Map<String, Object?> tree, {
+    required Set<String> twice,
     String prefix = '',
-  ]) {
+  }) {
     final flat = <String, String>{};
+    void put(String key, String source) {
+      if (flat.containsKey(key)) twice.add(key);
+      flat[key] = source;
+    }
+
     tree.forEach((name, value) {
       final key = '$prefix$name';
       if (value is String) {
-        flat[key] = value;
+        put(key, value);
       } else if (value is Map) {
-        flat.addAll(_flatten(value.cast<String, Object?>(), '$key.'));
+        _flatten(
+          value.cast<String, Object?>(),
+          twice: twice,
+          prefix: '$key.',
+        ).forEach(put);
       } else {
         throw FormatException('"$key" is neither text nor a group of messages');
       }
