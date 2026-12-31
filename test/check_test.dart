@@ -98,7 +98,7 @@ void main() {
       ]);
     });
 
-    test('has what the six methods have, for every locale', () {
+    test('has what the seven methods have, for every locale', () {
       final report = l10n.check();
       for (final locale in l10n.locales) {
         final mine = report.forLocale(locale);
@@ -115,6 +115,7 @@ void main() {
           l10n.unreachablePluralCases(locale),
         );
         expect(of(Check.unknownSelectCase), l10n.unknownSelectCases(locale));
+        expect(of(Check.emptyMessage), l10n.emptyMessages(locale));
       }
     });
 
@@ -251,7 +252,7 @@ void main() {
       );
     });
 
-    test('without: nothing named is the whole report, all six is none', () {
+    test('without: nothing named is the whole report, all seven is none', () {
       expect(l10n.check(without: {}).findings, l10n.check().findings);
       final none = l10n.check(without: Check.values.toSet());
       expect(none.isClean, isTrue);

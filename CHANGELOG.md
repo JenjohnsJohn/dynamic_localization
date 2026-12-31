@@ -1,3 +1,19 @@
+## 0.12.0
+
+- `Localizer.emptyMessages(locale)` lists the keys of exactly that locale whose message is
+  empty, or spaces and line breaks alone, while the same key in the fallback locale has a text:
+  `Empty, en has a text` / `Only spaces, en has a text`. A translation tool often writes `""`
+  for what nobody has translated yet. Such a key is not missing, so `t` writes the empty
+  message and none of the six older checks listed it unless the fallback text has arguments.
+- A message that is empty in the fallback locale too is not listed, and neither is a message
+  with an argument or a block (`{n, plural, other{}}`). Empty for the fallback locale.
+- `check()` asks it as its seventh check, `Check.emptyMessage`, after the other six of a locale.
+  A test with `expect(l10n.check().findings, isEmpty)` can fail after this update where a
+  shipped file has such a message; `check(without: {Check.emptyMessage})` leaves it out. An
+  exhaustive `switch` over `Check` needs the new case.
+- Nothing changes in what `update` accepts or in what `t` writes: an update can still bring an
+  empty message.
+
 ## 0.11.0
 
 - `Localizer.check()` asks the six checks of every locale that has a message and returns one
