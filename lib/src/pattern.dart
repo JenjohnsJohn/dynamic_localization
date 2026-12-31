@@ -21,6 +21,16 @@ class Pattern {
   /// The names of all arguments the message uses, in any branch.
   late final Set<String> arguments = {..._names(_nodes)};
 
+  /// Whether the message is written without a single visible character:
+  /// the empty text, or spaces, tabs and line breaks alone. A message with
+  /// an argument or a block is not blank, whatever its cases write.
+  late final bool isBlank = _nodes.every(
+    (node) => node is _Text && node.text.trim().isEmpty,
+  );
+
+  /// Whether the message is the empty text.
+  bool get isEmpty => _nodes.isEmpty;
+
   /// The message with [args] filled in.
   ///
   /// An argument that is missing is written as `{name}`, so a mistake shows
