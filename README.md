@@ -263,7 +263,7 @@ l10n.originOf('cart.checkout'); // MessageOrigin(de, updated) - downloaded
 
 ## Checking the shipped messages
 
-Six questions about the messages of a locale. Four are answered against the fallback locale,
+Seven questions about the messages of a locale. Five are answered against the fallback locale,
 which is the one every key exists in; `missingPluralCases` against the plural rules of the
 language, and `unreachablePluralCases` by the names of the cases alone:
 
@@ -281,11 +281,14 @@ l10n.unknownSelectCases('de');
 // - the case is never chosen
 l10n.unreachablePluralCases('de');
 // {inbox: plural of {count} has the case One that no number reaches} - "One" is not "one"
+l10n.emptyMessages('de');
+// {terms: Empty, en has a text} - the file has "terms": "", the page shows a link without a text
 ```
 
-`checks()` in the [example](example/dynamic_localization_example.dart) asks the six of files with
-one slip each and prints these answers; test/shipped_checks_test.dart keeps the sentences as
-they are written here.
+`checks()` in the [example](example/dynamic_localization_example.dart) asks the first six of
+files with one slip each and the seventh of a file of its own, and prints these answers;
+test/shipped_checks_test.dart and test/empty_messages_test.dart keep the sentences as they are
+written here.
 
 - `missingKeys` lists what a reader of the locale still sees in the fallback language. It looks
   at the locale and its parents, as `t` does: `de-AT` is missing only what `de` does not have
@@ -321,6 +324,14 @@ they are written here.
   asked, so `few` in an English message is not listed. The fallback locale has an answer of
   its own here too. A message with `One{...}` in place of `one{...}` is usually in this list
   and in the one of `missingPluralCases`.
+- `emptyMessages` lists the keys of exactly that locale whose message is empty, or spaces and
+  line breaks alone (`Only spaces, en has a text`), while the fallback locale has a text for the
+  key. A translation tool often writes `""` for what nobody has translated yet. Such a key is
+  not missing: `t` finds the message and writes it, so the reader gets nothing where the
+  fallback language would have been better. A message that is empty in the fallback locale too
+  is meant to be and is not listed. A message with an argument or a block counts as a text,
+  whatever its cases write. `update` accepts an empty message, as before; ask after an update
+  when a server should not be able to blank a text.
 - All but `missingPluralCases` read the messages that are there now, downloaded ones included,
   and call nothing the app passed in. After an update of the fallback locale that changes the
   arguments or the cases of a key, `differingArguments` and `unknownSelectCases` list the
@@ -335,7 +346,7 @@ fraction, which is `many` in Czech and Lithuanian. A message that leaves a case 
 because its text would be the one of `other`, is listed as well; the list is for a person to
 read.
 
-A test over the files the app ships keeps the six empty. `check()`, below, asks all of them of
+A test over the files the app ships keeps the seven empty. `check()`, below, asks all of them of
 every locale in one line; the methods are for a test that looks at one question or one locale:
 
 ```dart
@@ -347,7 +358,7 @@ test('nothing in the German file is left over from a rename', () {
 
 ### All of them in one call
 
-`check()` asks the six of every locale that has a message and puts what they find in one list,
+`check()` asks the seven of every locale that has a message and puts what they find in one list,
 so the test needs no list of locales and a locale added next month is covered on the day its
 file arrives:
 
