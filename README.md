@@ -423,7 +423,8 @@ de/terms: Empty, en has a text
   it seems to. A message that does not parse is listed with its file and key,
   `de.json: cart.items: "plural" needs an "other" case`, and so is every other one: the
   constructor stops at the first, the command reads on. The same for a value that is neither a
-  text nor a group, and for a file that is not a JSON object.
+  text nor a group, for a key that a name with a dot and a group both lead to
+  (`de.json: cart.items: Twice: ...`), and for a file that is not a JSON object.
 - A file without a single message is not checked either (`de.json: no message`). `check()`
   does not look at a locale without a message, so the empty file of a new language would
   otherwise pass as "Nothing found". A missing file for the fallback locale and two files for
@@ -452,6 +453,12 @@ dart pub add dynamic_localization
 
 `plural`, `selectordinal` and `select` need an `other` case and can be nested. Messages are given as maps, one per
 locale; nested maps become dotted keys (`cart.items`).
+
+A name may have the dot itself: `{"cart.items": "..."}` is the same key as `{"cart": {"items": "..."}}`.
+One map with both has two texts for one key, and the package does not pick one. In the shipped
+messages the constructor throws a `FormatException` (`de/cart.items: Twice: a name with a dot and
+a group lead to the same key`); in an update that key is rejected with the same sentence and
+keeps its old text, and the other messages of the update apply.
 
 A case of a `plural` or `selectordinal` is `=n`, one of `zero`, `one`, `two`, `few`, `many`, or
 `other`. A case with another name parses and is never chosen; `unreachablePluralCases` lists it.
