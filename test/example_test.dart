@@ -226,6 +226,62 @@ void main() {
       expect(updates, contains('1 Artikel'));
     });
 
+    test('"Where a text comes from" shows the four origins it prints', () {
+      // The section's Localizer is the example's: en, de and de-AT, read in
+      // de-AT, and the same update of `cart.checkout`.
+      const shown = {
+        "l10n.originOf('greeting');      // MessageOrigin(de-at)\n":
+            'greeting: MessageOrigin(de-at)',
+        "l10n.originOf('cart.items');    // MessageOrigin(de) - from the parent\n":
+            'cart.items: MessageOrigin(de)',
+        "l10n.originOf('cart.checkout'); // MessageOrigin(en, fallback) - not "
+                'translated\n':
+            'cart.checkout: MessageOrigin(en, fallback)',
+      };
+      shown.forEach((inReadme, printed) {
+        expect(readme, contains(inReadme), reason: printed);
+        expect(shippedMessages, contains(printed));
+      });
+      expect(
+        readme,
+        contains(
+          "l10n.update('de', {'cart': {'checkout': 'Zur Kasse'}});\n"
+          "l10n.originOf('cart.checkout'); // MessageOrigin(de, updated) - "
+          'downloaded\n',
+        ),
+      );
+      expect(
+        updates,
+        containsAll(['Zur Kasse', 'cart.checkout: MessageOrigin(de, updated)']),
+      );
+    });
+
+    test('"Which locale to start with" picks what the example picks', () {
+      final source = File(example).readAsStringSync();
+
+      // The same call in both, and the answer the example prints for it.
+      const swiss = "l10n.pickLocale(['de-CH', 'fr'])";
+      expect(readme, contains('l10n.locale = $swiss; // de-ch\n'));
+      expect(source, contains("print('picked: \${$swiss}');"));
+      expect(shippedMessages, contains('picked: de-ch'));
+
+      // Nothing fits: the fallback locale. The lists differ (the README asks
+      // for ja, the example for ja and pt); the answer is the same.
+      expect(readme, contains('// en, the fallback locale\n'));
+      expect(shippedMessages, contains('picked: en'));
+    });
+
+    test('"After an app update" leaves out what the example leaves out', () {
+      expect(
+        readme,
+        contains(
+          'l10n.restored.discarded;      // [de] - saved by another build, '
+          'left out\n',
+        ),
+      );
+      expect(restart, contains('left out: [de]'));
+    });
+
     test('Develop says that a test reads the output', () {
       expect(readme, contains('`test/example_test.dart`'));
     });
