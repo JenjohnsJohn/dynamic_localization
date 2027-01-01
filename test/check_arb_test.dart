@@ -220,7 +220,7 @@ void main() {
     expect(checkUsage, contains('@@locale'));
   });
 
-  test('the README and the CHANGELOG say what this file holds', () {
+  test('the README says what this file holds', () {
     final readme = File('README.md').readAsStringSync();
     expect(readme, contains('#### `.arb` files\n'));
     expect(readme, contains('`app_de_AT.arb` is `de-at`'));
