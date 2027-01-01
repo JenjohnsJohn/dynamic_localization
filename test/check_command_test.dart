@@ -353,7 +353,7 @@ void main() {
         [
           'Unknown check "missingKeys" (missingKey, extraKey, '
               'differingArguments, missingPluralCase, unreachablePluralCase, '
-              'unknownSelectCase, emptyMessage)',
+              'unknownSelectCase, emptyMessage, placeholders)',
         ],
       );
     });
@@ -376,7 +376,7 @@ void main() {
           'Unknown option "--strict"',
           'Unknown check "nothing" (missingKey, extraKey, '
               'differingArguments, missingPluralCase, unreachablePluralCase, '
-              'unknownSelectCase, emptyMessage)',
+              'unknownSelectCase, emptyMessage, placeholders)',
           'No directory given',
         ],
       );
