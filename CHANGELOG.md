@@ -1,3 +1,22 @@
+## 0.13.0
+
+- `dart run dynamic_localization:check <directory>` reads `.arb` files too, so a Flutter app
+  that ships `lib/l10n/app_en.arb` can ask the seven checks about them in a CI step. The
+  locale of a file is its `"@@locale"`, or the name after the first underscore
+  (`app_de_AT.arb` is `de-at`), or the whole name (`de.arb`). Entries that start with `@`
+  are not messages. Before, such a directory was answered with `No .json file in <path>`.
+- With exit code 2 the command names what it could not read in an `.arb` file: an entry that
+  is not text (`app_de.arb: "cart" is not text`), an `"@@locale"` that is not text or is
+  empty, a message that does not parse, a file without a message.
+- `.json` and `.arb` files of one directory are read together; two files for one locale are
+  refused as before. When the fallback locale has no file and the directory has `.arb`
+  files, the line is `No file for the locale en in <path>: ...`, because the name of the
+  missing file is not known.
+- A directory with neither kind of file is answered with `No .json or .arb file in <path>`
+  (it was `No .json file in <path>`).
+- Nothing changes in the library: `Localizer`, `check()` and `update` are as in 0.12.0, and
+  a directory of `.json` files alone is read as before.
+
 ## 0.12.0
 
 - `Localizer.emptyMessages(locale)` lists the keys of exactly that locale whose message is
