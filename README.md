@@ -453,7 +453,19 @@ dart run dynamic_localization:check lib/l10n
   "Don't" is read the same by both.
 - `.json` and `.arb` files in one directory are read together, and two files for one locale
   are refused whatever their endings (`app_de.arb and de.json are both the locale de`).
-- What a placeholder is declared as under `@key` is not compared with the message.
+- A placeholder that `@key` declares and the message of `key` does not use is a finding, listed
+  after those of `check()` and counted with them. It is usually a name that was changed in one
+  of the two places:
+
+  ```text
+  1 finding in de, en
+  en/greeting: "@greeting" declares {nmae}, which the message does not use
+  ```
+
+  Only the names under `"placeholders"` are read, not their types or formats. An argument the
+  message uses and `@key` does not declare is no finding, because a declaration may leave
+  arguments out. `--without=placeholders` leaves the check out and `--only=placeholders` asks
+  it alone; it is asked of `.arb` files only and is not a check of `check()`.
 
 To try it, `example/l10n` has three such files (`en.json`, `de.json`, `de-AT.json`) with a
 plural, an ordinal and a group. This repository's own CI runs the command over them as one
@@ -703,8 +715,9 @@ l10n.locale = l10n.pickLocale(
   them, also for locales whose shipped texts did not change. That costs one download per locale.
 - `FileUpdateStore` needs `dart:io`. On the web use `MemoryUpdateStore` or your own `UpdateStore`.
 - The command reads one directory of `<locale>.json` or `.arb` files. Of an `.arb` file it
-  reads the messages and `@@locale`, not the placeholders under `@key`. It does not read a
-  file that holds several locales, or folders inside the directory.
+  reads the messages, `@@locale` and the names of the placeholders under `@key`, not their
+  types, formats or examples. It does not read a file that holds several locales, or folders
+  inside the directory.
 
 ## Roadmap
 
