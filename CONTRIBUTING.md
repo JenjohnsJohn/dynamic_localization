@@ -14,6 +14,7 @@ dart format --output=none --set-exit-if-changed .
 dart analyze --fatal-infos
 dart test
 dart run example/dynamic_localization_example.dart
+dart run dynamic_localization:check example/l10n
 dart pub publish --dry-run
 ```
 
