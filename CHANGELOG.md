@@ -14,6 +14,11 @@
   missing file is not known.
 - A directory with neither kind of file is answered with `No .json or .arb file in <path>`
   (it was `No .json file in <path>`).
+- A placeholder that `@key` declares in an `.arb` file and the message of `key` does not use
+  is a finding of the command, listed after those of `check()` and counted in the first line:
+  `en/greeting: "@greeting" declares {nmae}, which the message does not use`. An argument
+  that is not declared is not one. `--without=placeholders` and `--only=placeholders` take
+  the name next to those of `Check`, and the line for an unknown check lists it.
 - Nothing changes in the library: `Localizer`, `check()` and `update` are as in 0.12.0, and
   a directory of `.json` files alone is read as before.
 
