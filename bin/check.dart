@@ -16,7 +16,8 @@ final String checkUsage = [
   'Checks the message files of a directory, one <locale>.json per locale.',
   'An .arb file is read too: its locale is its "@@locale", or the name',
   'after the first underscore (app_de.arb), and its "@" entries are no',
-  'messages.',
+  'messages. A placeholder that "@key" declares and the message of the',
+  'key does not use is a finding.',
   '',
   'Usage: dart run dynamic_localization:check [options] <directory>',
   '',
@@ -26,19 +27,32 @@ final String checkUsage = [
   '                        left out.',
   '  -h, --help            Prints this text.',
   '',
-  'Checks: ${Check.values.map((check) => check.name).join(', ')}.',
+  'Checks: ${_checkNames.join(', ')}.',
+  '"$placeholdersCheck" is asked of .arb files alone.',
   '',
   'Exit code 0: nothing found. 1: something found, one line for each.',
   '2: not checked, because of the options, the directory or a file the',
   'app could not start with.',
 ].join('\n');
 
+/// The name of the one check the command asks itself, of `.arb` files: a
+/// placeholder declared under `@key` that the message of `key` does not
+/// use. For `--without` and `--only`, next to the names of [Check].
+const String placeholdersCheck = 'placeholders';
+
+final List<String> _checkNames = [
+  for (final check in Check.values) check.name,
+  placeholdersCheck,
+];
+
 /// The command: reads every `<locale>.json` and every `.arb` file of a
 /// directory and asks [Localizer.check] about them. Returns the exit code.
 ///
 /// An `.arb` file is the locale its `@@locale` names, or the one in its
 /// name after the first underscore (`app_de_AT.arb`), or its whole name
-/// (`de.arb`). Its entries that start with `@` are not messages.
+/// (`de.arb`). Its entries that start with `@` are not messages. A
+/// placeholder that `@key` declares and the message of `key` does not use
+/// is a finding of its own, [placeholdersCheck], listed after the others.
 ///
 /// The report goes to [out], as [CheckReport] prints it. With exit code 2
 /// nothing was checked and [err] has a line for each reason: an option that
@@ -54,19 +68,22 @@ int runCheck(
   var fallback = 'en';
   Set<Check>? only;
   var without = <Check>{};
+  var onlyPlaceholders = false;
+  var withoutPlaceholders = false;
   final paths = <String>[];
   final mistakes = <String>[];
 
-  Set<Check> checks(String names) {
+  // The checks [names] has; [placeholders] is told when the command's
+  // own check is one of them.
+  Set<Check> checks(String names, void Function() placeholders) {
     final found = <Check>{};
     for (final name in names.split(',').map((name) => name.trim())) {
       if (name.isEmpty) continue;
       final check = Check.values.where((check) => check.name == name);
-      if (check.isEmpty) {
-        mistakes.add(
-          'Unknown check "$name" '
-          '(${Check.values.map((check) => check.name).join(', ')})',
-        );
+      if (name == placeholdersCheck) {
+        placeholders();
+      } else if (check.isEmpty) {
+        mistakes.add('Unknown check "$name" (${_checkNames.join(', ')})');
       } else {
         found.add(check.single);
       }
@@ -101,9 +118,12 @@ int runCheck(
     } else if (name == '--fallback') {
       fallback = value;
     } else if (name == '--without') {
-      without = {...without, ...checks(value)};
+      without = {
+        ...without,
+        ...checks(value, () => withoutPlaceholders = true),
+      };
     } else {
-      only = {...?only, ...checks(value)};
+      only = {...?only, ...checks(value, () => onlyPlaceholders = true)};
     }
   }
   if (paths.length != 1) {
@@ -123,6 +143,7 @@ int runCheck(
   final problems = <String>[];
   final messages = <String, Map<String, Object?>>{};
   final fileOf = <String, String>{};
+  final unusedOf = <String, List<String>>{};
   try {
     final directory = Directory(path);
     if (!directory.existsSync()) {
@@ -148,6 +169,10 @@ int runCheck(
         if (arb == null) continue;
         locale = arb.locale;
         tree = arb.messages;
+        unusedOf.putIfAbsent(
+          locale,
+          () => _unusedPlaceholders(arb.entries, locale, tree!),
+        );
       } else {
         locale = _normalise(name.substring(0, name.length - 5));
       }
@@ -187,8 +212,56 @@ int runCheck(
     fallbackLocale: reference,
     messages: messages,
   ).check(only: only, without: without);
-  out.writeln(report);
-  return report.isClean ? 0 : 1;
+  final asked = !withoutPlaceholders && (only == null || onlyPlaceholders);
+  final unused = [
+    for (final locale in unusedOf.keys.toList()..sort()) ...unusedOf[locale]!,
+  ];
+  if (!asked || unused.isEmpty) {
+    out.writeln(report);
+    return report.isClean ? 0 : 1;
+  }
+  // The findings of check() first, as it orders them, then the command's
+  // own, locale by locale; the first line counts both.
+  final count = report.findings.length + unused.length;
+  out.writeln(
+    '${count == 1 ? '1 finding' : '$count findings'} in '
+    '${report.locales.join(', ')}',
+  );
+  report.findings.forEach(out.writeln);
+  unused.forEach(out.writeln);
+  return 1;
+}
+
+/// A line for each message of [messages] whose `@key` entry in [entries]
+/// declares a placeholder the message does not use:
+/// `en/greeting: "@greeting" declares {nmae}, which the message does not
+/// use`.
+///
+/// Only a `"placeholders"` object is read. An argument the message uses
+/// and `@key` does not declare is no line: a declaration may be partial.
+List<String> _unusedPlaceholders(
+  Map<String, Object?> entries,
+  String locale,
+  Map<String, Object?> messages,
+) {
+  final lines = <String>[];
+  messages.forEach((key, message) {
+    final about = entries['@$key'];
+    if (about is! Map<String, Object?> || message is! String) return;
+    final declared = about['placeholders'];
+    if (declared is! Map<String, Object?>) return;
+    final used = Pattern.parse(message).arguments;
+    final left = [
+      for (final name in declared.keys)
+        if (!used.contains(name)) name,
+    ]..sort();
+    if (left.isEmpty) return;
+    lines.add(
+      '$locale/$key: "@$key" declares {${left.join(', ')}}, which the '
+      'message does not use',
+    );
+  });
+  return lines;
 }
 
 bool _isJson(String path) => path.toLowerCase().endsWith('.json');
@@ -214,18 +287,16 @@ Map<String, Object?>? _decode(File file, String name, List<String> problems) {
   return decoded;
 }
 
-/// The locale and the messages of an `.arb` [file], or null with a line in
-/// [problems] when it is not a JSON object or no locale can be read from
-/// it. The messages are empty when one of them is in [problems].
+/// The locale, the messages and all entries of an `.arb` [file], or null
+/// with a line in [problems] when it is not a JSON object or no locale can
+/// be read from it. The messages are empty when one of them is in
+/// [problems].
 ///
 /// An entry whose name starts with `@` describes the file (`@@locale`) or
 /// a message (`@greeting`) and is left out. Every other entry is a message
 /// and has to be text: an `.arb` file has no groups.
-({String locale, Map<String, Object?> messages})? _readArb(
-  File file,
-  String name,
-  List<String> problems,
-) {
+({String locale, Map<String, Object?> messages, Map<String, Object?> entries})?
+_readArb(File file, String name, List<String> problems) {
   final decoded = _decode(file, name, problems);
   if (decoded == null) return null;
   final stem = name.substring(0, name.length - 4);
@@ -259,9 +330,11 @@ Map<String, Object?>? _decode(File file, String name, List<String> problems) {
       problems.add('$name: $key: ${error.message}');
     }
   });
-  if (problems.length > before) return (locale: locale, messages: const {});
+  if (problems.length > before) {
+    return (locale: locale, messages: const {}, entries: decoded);
+  }
   if (messages.isEmpty) problems.add('$name: no message');
-  return (locale: locale, messages: messages);
+  return (locale: locale, messages: messages, entries: decoded);
 }
 
 /// The messages of [file], or null with a line in [problems] for everything
