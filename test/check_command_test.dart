@@ -309,11 +309,11 @@ void main() {
       ]);
     });
 
-    test('a directory without a .json file', () {
+    test('a directory without a .json or .arb file', () {
       File('${directory.path}/en.json').deleteSync();
-      write('en.arb', {'greeting': 'Hello {name}!'});
+      write('en.yaml', 'greeting: Hello {name}!');
       expect(run(), 2);
-      expect(lines(err), ['No .json file in ${directory.path}']);
+      expect(lines(err), ['No .json or .arb file in ${directory.path}']);
     });
 
     test('a directory that is not there, and a file given as one', () {
