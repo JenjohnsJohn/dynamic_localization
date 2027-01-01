@@ -433,6 +433,28 @@ de/terms: Empty, en has a text
   left alone. The plural rules are the built-in ones. An app with rules of its own, with
   `numbers:` to try, or with its messages in another shape asks `check()` in a test.
 
+#### `.arb` files
+
+A Flutter app that keeps its shipped texts in `.arb` files can point the command at that
+folder:
+
+```sh
+dart run dynamic_localization:check lib/l10n
+```
+
+- The locale of an `.arb` file is its `"@@locale"`. Without one it is the name after the first
+  underscore, `app_de_AT.arb` is `de-at`, or the whole name, `de.arb`.
+- An entry whose name starts with `@` is not a message: `@@locale`, `@@last_modified`, and
+  the description and placeholders under `@greeting`. Every other entry has to be text;
+  `app_de.arb: "cart" is not text` is a reason for exit code 2, as is
+  `app_de.arb: "@@locale" is not a locale`.
+- The messages are read with the syntax of this package, which is stricter than Flutter's
+  default about one thing: an apostrophe in front of `{`, `}` or `#` starts quoted text.
+  "Don't" is read the same by both.
+- `.json` and `.arb` files in one directory are read together, and two files for one locale
+  are refused whatever their endings (`app_de.arb and de.json are both the locale de`).
+- What a placeholder is declared as under `@key` is not compared with the message.
+
 To try it, `example/l10n` has three such files (`en.json`, `de.json`, `de-AT.json`) with a
 plural, an ordinal and a group. This repository's own CI runs the command over them as one
 step, the way an app would:
@@ -680,7 +702,8 @@ l10n.locale = l10n.pickLocale(
 - With `build`, a download is only as good as the build that made it: an app update drops all of
   them, also for locales whose shipped texts did not change. That costs one download per locale.
 - `FileUpdateStore` needs `dart:io`. On the web use `MemoryUpdateStore` or your own `UpdateStore`.
-- The command reads one directory of `<locale>.json` files. It does not read `.arb` files, a
+- The command reads one directory of `<locale>.json` or `.arb` files. Of an `.arb` file it
+  reads the messages and `@@locale`, not the placeholders under `@key`. It does not read a
   file that holds several locales, or folders inside the directory.
 
 ## Roadmap
