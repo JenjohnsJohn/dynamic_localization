@@ -67,7 +67,9 @@ void main() {
   print('picked: ${l10n.pickLocale(['de-CH', 'fr'])}');
   print('picked: ${l10n.pickLocale(['ja', 'pt'])}'); // nothing fits
 
-  // Later: new texts arrive from a server.
+  // Later: new texts arrive from a server. A listener is told after the code
+  // that made the change has finished, and this example never waits: its
+  // five lines are the last ones printed.
   l10n.changes.listen((_) => print('-- messages changed, rebuild'));
   final report = l10n.update('de', {
     'cart': {
