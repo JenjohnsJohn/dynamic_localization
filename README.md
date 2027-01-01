@@ -698,6 +698,9 @@ dart run example/dynamic_localization_example.dart
 dart run dynamic_localization:check example/l10n
 ```
 
+`test/example_test.dart` runs the example and compares every line it prints, so a change in
+what the example says fails a test.
+
 To compare the built-in rules with a CLDR release, give the tool the two files of the release
 (`common/supplemental/plurals.xml` and `ordinals.xml`); it downloads nothing:
 
