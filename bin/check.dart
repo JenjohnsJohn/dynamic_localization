@@ -5,8 +5,8 @@ import 'package:dynamic_localization/src/localizer.dart';
 import 'package:dynamic_localization/src/pattern.dart';
 
 /// `dart run dynamic_localization:check <directory>`: the checks of
-/// `Localizer.check()` over a directory of `<locale>.json` files.
-/// `--help` says the rest.
+/// `Localizer.check()` over a directory of `<locale>.json` files or of
+/// `.arb` files. `--help` says the rest.
 void main(List<String> arguments) {
   exitCode = runCheck(arguments, out: stdout, err: stderr);
 }
@@ -14,6 +14,9 @@ void main(List<String> arguments) {
 /// What `dart run dynamic_localization:check --help` prints.
 final String checkUsage = [
   'Checks the message files of a directory, one <locale>.json per locale.',
+  'An .arb file is read too: its locale is its "@@locale", or the name',
+  'after the first underscore (app_de.arb), and its "@" entries are no',
+  'messages.',
   '',
   'Usage: dart run dynamic_localization:check [options] <directory>',
   '',
@@ -30,8 +33,12 @@ final String checkUsage = [
   'app could not start with.',
 ].join('\n');
 
-/// The command: reads every `<locale>.json` of a
+/// The command: reads every `<locale>.json` and every `.arb` file of a
 /// directory and asks [Localizer.check] about them. Returns the exit code.
+///
+/// An `.arb` file is the locale its `@@locale` names, or the one in its
+/// name after the first underscore (`app_de_AT.arb`), or its whole name
+/// (`de.arb`). Its entries that start with `@` are not messages.
 ///
 /// The report goes to [out], as [CheckReport] prints it. With exit code 2
 /// nothing was checked and [err] has a line for each reason: an option that
@@ -124,23 +131,34 @@ int runCheck(
     }
     final files = [
       for (final entry in directory.listSync())
-        if (entry is File && entry.path.toLowerCase().endsWith('.json')) entry,
+        if (entry is File && (_isJson(entry.path) || _isArb(entry.path))) entry,
     ]..sort((a, b) => a.path.compareTo(b.path));
     if (files.isEmpty) {
-      err.writeln('No .json file in $path');
+      err.writeln('No .json or .arb file in $path');
       return 2;
     }
     for (final file in files) {
       final name = file.path.split(RegExp(r'[/\\]')).last;
-      final locale = _normalise(name.substring(0, name.length - 5));
+      final String locale;
+      Map<String, Object?>? tree;
+      if (_isArb(name)) {
+        final arb = _readArb(file, name, problems);
+        // A file that could not be read has no locale to compare. It is
+        // in the problems, which is what keeps the rest from passing.
+        if (arb == null) continue;
+        locale = arb.locale;
+        tree = arb.messages;
+      } else {
+        locale = _normalise(name.substring(0, name.length - 5));
+      }
       final earlier = fileOf[locale];
       if (earlier != null) {
         problems.add('$earlier and $name are both the locale $locale');
         continue;
       }
       fileOf[locale] = name;
-      final tree = _read(file, name, problems);
-      if (tree != null) messages[locale] = tree;
+      tree ??= _read(file, name, problems);
+      if (tree != null && tree.isNotEmpty) messages[locale] = tree;
     }
   } on FileSystemException catch (error) {
     err.writeln('$path cannot be read: ${error.message}');
@@ -149,8 +167,12 @@ int runCheck(
 
   final reference = _normalise(fallback);
   if (!fileOf.containsKey(reference)) {
+    // With .arb files the name of the missing file is not known: it could
+    // be app_en.arb or any file with "@@locale": "en".
+    final arb = fileOf.values.any(_isArb);
     problems.add(
-      'No $reference.json in $path: the fallback locale has no file. '
+      '${arb ? 'No file for the locale $reference' : 'No $reference.json'} '
+      'in $path: the fallback locale has no file. '
       'Pass --fallback=<locale> when it is another one.',
     );
   }
@@ -169,9 +191,12 @@ int runCheck(
   return report.isClean ? 0 : 1;
 }
 
-/// The messages of [file], or null with a line in [problems] for everything
-/// in it the app could not start with.
-Map<String, Object?>? _read(File file, String name, List<String> problems) {
+bool _isJson(String path) => path.toLowerCase().endsWith('.json');
+
+bool _isArb(String path) => path.toLowerCase().endsWith('.arb');
+
+/// The JSON object in [file], or null with a line in [problems].
+Map<String, Object?>? _decode(File file, String name, List<String> problems) {
   final Object? decoded;
   try {
     decoded = jsonDecode(file.readAsStringSync());
@@ -186,6 +211,64 @@ Map<String, Object?>? _read(File file, String name, List<String> problems) {
     problems.add('$name: not a JSON object');
     return null;
   }
+  return decoded;
+}
+
+/// The locale and the messages of an `.arb` [file], or null with a line in
+/// [problems] when it is not a JSON object or no locale can be read from
+/// it. The messages are empty when one of them is in [problems].
+///
+/// An entry whose name starts with `@` describes the file (`@@locale`) or
+/// a message (`@greeting`) and is left out. Every other entry is a message
+/// and has to be text: an `.arb` file has no groups.
+({String locale, Map<String, Object?> messages})? _readArb(
+  File file,
+  String name,
+  List<String> problems,
+) {
+  final decoded = _decode(file, name, problems);
+  if (decoded == null) return null;
+  final stem = name.substring(0, name.length - 4);
+  final named = decoded['@@locale'];
+  final String written;
+  if (named is String && named.trim().isNotEmpty) {
+    written = named;
+  } else if (named != null) {
+    problems.add('$name: "@@locale" is not a locale');
+    return null;
+  } else {
+    written = stem.substring(stem.indexOf('_') + 1);
+  }
+  final locale = _normalise(written);
+  if (locale.isEmpty) {
+    problems.add('$name: no locale in the name and no "@@locale"');
+    return null;
+  }
+  final messages = <String, Object?>{};
+  final before = problems.length;
+  decoded.forEach((key, value) {
+    if (key.startsWith('@')) return;
+    if (value is! String) {
+      problems.add('$name: "$key" is not text');
+      return;
+    }
+    messages[key] = value;
+    try {
+      Pattern.parse(value);
+    } on FormatException catch (error) {
+      problems.add('$name: $key: ${error.message}');
+    }
+  });
+  if (problems.length > before) return (locale: locale, messages: const {});
+  if (messages.isEmpty) problems.add('$name: no message');
+  return (locale: locale, messages: messages);
+}
+
+/// The messages of [file], or null with a line in [problems] for everything
+/// in it the app could not start with.
+Map<String, Object?>? _read(File file, String name, List<String> problems) {
+  final decoded = _decode(file, name, problems);
+  if (decoded == null) return null;
   final before = problems.length;
   final count = _walk(decoded, '', name, problems, <String>{});
   if (problems.length > before) return null;
