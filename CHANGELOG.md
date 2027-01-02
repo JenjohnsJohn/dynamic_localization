@@ -1,3 +1,25 @@
+## 0.14.0
+
+- `dart run dynamic_localization:check <directory>` has a second check of its own for `.arb`
+  files, `fileNames`: a file whose `"@@locale"` is one locale while its name ends with
+  another. A copied `app_en.arb` that was renamed and still says `"en"` is read as English,
+  and before this the only sign was `app_de.arb and app_en.arb are both the locale en`, or
+  none when the original was gone:
+  `en: app_de.arb has "@@locale": "en", and its name ends with another locale`.
+- The `"@@locale"` stays the locale the file is checked as. The line comes after the findings
+  of `check()`, before the placeholders of the same locale, is counted in the first line and
+  makes the exit code 1.
+- A name ends with a locale when what follows one of its underscores reads as one: a language
+  of two or three letters, then a script of four letters and a region of two letters or three
+  digits, each optional (`app_de.arb`, `app_de_AT.arb`, `app_zh_Hant_TW.arb`), or when the
+  whole name does with a language of two letters (`de.arb`, `de_AT.arb`). When any such
+  ending is the `"@@locale"`, the two agree (`my_app_en.arb` with `"en"`). A name without
+  one, like `strings_for_german.arb`, fits every `"@@locale"`.
+- A directory that passed can now end with exit code 1. `--without=fileNames` leaves the check
+  out and `--only=fileNames` asks it alone; the line for an unknown check and `--help` list
+  the name.
+- Nothing changes in the library.
+
 ## 0.13.0
 
 - `dart run dynamic_localization:check <directory>` reads `.arb` files too, so a Flutter app
