@@ -44,6 +44,11 @@ jobs:
       - name: Check the example's message files
         run: dart run dynamic_localization:check example/l10n
 
+      # The same over the .arb files of the example, as a Flutter app keeps
+      # them: the placeholders and the file names are checked there too.
+      - name: Check the example's .arb files
+        run: dart run dynamic_localization:check example/arb
+
       # Checks what pub.dev would check, without uploading anything.
       - name: Publish (dry run)
         run: dart pub publish --dry-run

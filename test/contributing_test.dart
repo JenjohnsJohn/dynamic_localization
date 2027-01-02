@@ -30,7 +30,7 @@ void main() {
   });
 
   test('the workflow has the steps this file expects to find', () {
-    expect(ciCommands, hasLength(7));
+    expect(ciCommands, hasLength(8));
     expect(ciCommands.first, 'dart pub get');
     expect(ciCommands, contains('dart test'));
   });
@@ -44,6 +44,13 @@ void main() {
       listed,
       contains('dart run dynamic_localization:check example/l10n'),
     );
+  });
+
+  test('and so is the check of the example .arb files, right after it', () {
+    final json = listed.indexOf(
+      'dart run dynamic_localization:check example/l10n',
+    );
+    expect(listed[json + 1], 'dart run dynamic_localization:check example/arb');
   });
 
   test('the sentence above the list still says what the list is', () {

@@ -493,6 +493,15 @@ step, the way an app would:
 A step fails on any exit code other than 0, so a finding and a file that could not be checked
 both stop the build.
 
+`example/arb` has the same texts the way a Flutter app keeps them: `app_en.arb` with its
+`"@@locale"` and the placeholders of each message, `app_de.arb`, and `app_de_AT.arb`, which
+has no `"@@locale"` and is `de-at` by its name. An `.arb` file has no groups, so `cart.items`
+of the `.json` files is `cartItems` there. CI runs the command over that folder as well:
+
+```sh
+dart run dynamic_localization:check example/arb
+```
+
 ## Install
 
 ```sh
@@ -749,6 +758,7 @@ dart analyze --fatal-infos
 dart test
 dart run example/dynamic_localization_example.dart
 dart run dynamic_localization:check example/l10n
+dart run dynamic_localization:check example/arb
 ```
 
 `test/example_test.dart` runs the example and compares every line it prints, so a change in

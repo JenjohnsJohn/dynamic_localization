@@ -1,0 +1,7 @@
+{
+  "@@locale": "de",
+  "greeting": "Hallo {name}!",
+  "cartItems": "{count, plural, =0{Dein Warenkorb ist leer} one{# Artikel} other{# Artikel}}",
+  "cartCheckout": "Zur Kasse",
+  "queue": "{place, selectordinal, other{#.}} in der Warteschlange"
+}
