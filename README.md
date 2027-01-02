@@ -466,6 +466,20 @@ dart run dynamic_localization:check lib/l10n
   message uses and `@key` does not declare is no finding, because a declaration may leave
   arguments out. `--without=placeholders` leaves the check out and `--only=placeholders` asks
   it alone; it is asked of `.arb` files only and is not a check of `check()`.
+- A file whose `"@@locale"` is one locale while its name ends with another is a finding too.
+  It is usually a copy that was renamed and not edited:
+
+  ```text
+  1 finding in en
+  en: app_de.arb has "@@locale": "en", and its name ends with another locale
+  ```
+
+  The file is still checked as its `"@@locale"`. A name ends with a locale when what follows
+  one of its underscores reads as one (`app_de.arb`, `app_de_AT.arb`, `app_zh_Hant_TW.arb`),
+  or when the whole name does (`de.arb`, `de_AT.arb`); when any such ending is the
+  `"@@locale"` the two agree, so `my_app_en.arb` with `"en"` is fine. A name without one,
+  like `strings_for_german.arb`, fits every `"@@locale"`. `--without=fileNames` leaves the
+  check out and `--only=fileNames` asks it alone.
 
 To try it, `example/l10n` has three such files (`en.json`, `de.json`, `de-AT.json`) with a
 plural, an ordinal and a group. This repository's own CI runs the command over them as one
@@ -718,6 +732,9 @@ l10n.locale = l10n.pickLocale(
   reads the messages, `@@locale` and the names of the placeholders under `@key`, not their
   types, formats or examples. It does not read a file that holds several locales, or folders
   inside the directory.
+- Whether a file name ends with a locale is judged by its shape, not by a list of languages:
+  `notes_for.arb` ends with what reads as a language, so with `"@@locale": "en"` it is a
+  finding, and `--without=fileNames` is the way around it.
 
 ## Roadmap
 
