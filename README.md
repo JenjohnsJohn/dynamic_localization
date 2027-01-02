@@ -737,6 +737,10 @@ l10n.locale = l10n.pickLocale(
 - With `build`, a download is only as good as the build that made it: an app update drops all of
   them, also for locales whose shipped texts did not change. That costs one download per locale.
 - `FileUpdateStore` needs `dart:io`. On the web use `MemoryUpdateStore` or your own `UpdateStore`.
+- Compiled to JavaScript a number is written as JavaScript holds it. Dart prints the double 1.0
+  as `1` there, so a plain `{n}` gives `1` where the VM gives `1.0`; `#` and `{n, number}` write
+  a whole double without a fraction on both. An `int` above 2^53 does not keep its last digits
+  there. The tests that do not need `dart:io` run both ways in CI.
 - The command reads one directory of `<locale>.json` or `.arb` files. Of an `.arb` file it
   reads the messages, `@@locale` and the names of the placeholders under `@key`, not their
   types, formats or examples. It does not read a file that holds several locales, or folders
@@ -756,6 +760,7 @@ dart pub get
 dart format --output=none --set-exit-if-changed .
 dart analyze --fatal-infos
 dart test
+dart test -p node
 dart run example/dynamic_localization_example.dart
 dart run dynamic_localization:check example/l10n
 dart run dynamic_localization:check example/arb
@@ -763,6 +768,10 @@ dart run dynamic_localization:check example/arb
 
 `test/example_test.dart` runs the example and compares every line it prints, so a change in
 what the example says fails a test.
+
+`dart test -p node` runs the tests compiled to JavaScript and needs Node.js. The test files
+that read files or start the command use `dart:io` and are marked `@TestOn('vm')`, so that
+run leaves them out.
 
 To compare the built-in rules with a CLDR release, give the tool the two files of the release
 (`common/supplemental/plurals.xml` and `ordinals.xml`); it downloads nothing:
