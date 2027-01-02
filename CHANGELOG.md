@@ -18,6 +18,8 @@
 - A directory that passed can now end with exit code 1. `--without=fileNames` leaves the check
   out and `--only=fileNames` asks it alone; the line for an unknown check and `--help` list
   the name.
+- `example/arb` has three `.arb` files with the texts of `example/l10n` (`app_en.arb`,
+  `app_de.arb`, `app_de_AT.arb`), and CI runs the command over them.
 - Nothing changes in the library.
 
 ## 0.13.0
