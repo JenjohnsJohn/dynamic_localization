@@ -1,0 +1,35 @@
+{
+  "@@locale": "en",
+  "greeting": "Hello {name}!",
+  "@greeting": {
+    "description": "The first line of the start page.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Mia"
+      }
+    }
+  },
+  "cartItems": "{count, plural, =0{Your cart is empty} one{# item} other{# items}}",
+  "@cartItems": {
+    "description": "The line above the cart.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cartCheckout": "Check out",
+  "@cartCheckout": {
+    "description": "The button below the cart."
+  },
+  "queue": "{place, selectordinal, one{#st} two{#nd} few{#rd} other{#th}} in line",
+  "@queue": {
+    "description": "Where a customer stands in the waiting list.",
+    "placeholders": {
+      "place": {
+        "type": "int"
+      }
+    }
+  }
+}
