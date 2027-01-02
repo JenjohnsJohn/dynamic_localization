@@ -215,7 +215,7 @@ void main() {
   });
 
   test('--help names the check', () {
-    expect(checkUsage, contains('emptyMessage, placeholders.'));
+    expect(checkUsage, contains('emptyMessage, placeholders, '));
     expect(checkUsage, contains('does not use'));
   });
 
