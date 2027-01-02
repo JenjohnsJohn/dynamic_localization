@@ -20,7 +20,13 @@
   the name.
 - `example/arb` has three `.arb` files with the texts of `example/l10n` (`app_en.arb`,
   `app_de.arb`, `app_de_AT.arb`), and CI runs the command over them.
-- Nothing changes in the library.
+- Fixed: compiled to JavaScript (Flutter web, `dart compile js`), `t` threw
+  `Unsupported operation: Infinity.toInt()` for an infinite number in a `plural`, a
+  `selectordinal` or `{n, number}`, and `missingPluralCases` did for one in `numbers`. It is
+  written `Infinity` and takes the `other` case, as on the VM. Every whole number is an `int`
+  there, infinity too, and the number was truncated to be written.
+- CI runs the tests that do not need `dart:io` compiled to JavaScript as well
+  (`dart test -p node`).
 
 ## 0.13.0
 

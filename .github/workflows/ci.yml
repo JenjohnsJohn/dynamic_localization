@@ -36,6 +36,12 @@ jobs:
       - name: Test
         run: dart test
 
+      # The same tests compiled to JavaScript, where every number is a
+      # double. The files that use dart:io are marked for the VM and are
+      # left out here.
+      - name: Test, compiled to JavaScript
+        run: dart test -p node
+
       - name: Run the example
         run: dart run example/dynamic_localization_example.dart
 

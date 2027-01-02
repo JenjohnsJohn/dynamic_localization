@@ -287,10 +287,11 @@ class Pattern {
 
   /// Whether [n] can be written without a fraction. A double from 2^53 up
   /// is whole as well, but may be more than an `int` holds, and neither
-  /// infinity nor NaN can be truncated.
+  /// infinity nor NaN can be truncated. Compiled to JavaScript every whole
+  /// number is an `int`, infinity too, so that is asked first.
   static bool _isWhole(num n) =>
-      n is int ||
-      (n.isFinite && n.abs() < 9007199254740992 && n == n.truncateToDouble());
+      n.isFinite &&
+      (n is int || (n.abs() < 9007199254740992 && n == n.truncateToDouble()));
 
   static String _number(num n) =>
       _isWhole(n) ? n.truncate().toString() : n.toString();

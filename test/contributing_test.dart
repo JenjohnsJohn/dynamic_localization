@@ -1,3 +1,7 @@
+// Uses dart:io, so it runs on the VM and not compiled to JavaScript.
+@TestOn('vm')
+library;
+
 import 'dart:io';
 
 import 'package:test/test.dart';
@@ -30,9 +34,15 @@ void main() {
   });
 
   test('the workflow has the steps this file expects to find', () {
-    expect(ciCommands, hasLength(8));
+    expect(ciCommands, hasLength(9));
     expect(ciCommands.first, 'dart pub get');
     expect(ciCommands, contains('dart test'));
+  });
+
+  test('the tests compiled to JavaScript come right after the tests', () {
+    final vm = listed.indexOf('dart test');
+    expect(listed[vm + 1], 'dart test -p node');
+    expect(ciCommands[vm + 1], 'dart test -p node');
   });
 
   test('"Checks" lists every command of CI, in the order CI runs them', () {

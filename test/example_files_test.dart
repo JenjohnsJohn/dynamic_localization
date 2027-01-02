@@ -1,3 +1,7 @@
+// Uses dart:io, so it runs on the VM and not compiled to JavaScript.
+@TestOn('vm')
+library;
+
 import 'dart:convert';
 import 'dart:io';
 
