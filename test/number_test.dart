@@ -342,13 +342,13 @@ void main() {
       expect(ordinalRuleFor('cy')(double.negativeInfinity), 'other');
     });
 
-    test('a large int is not turned into a double', () {
-      expect(
-        format('{n, number}', {'n': 9007199254740993}),
-        '9007199254740993',
-      );
-      expect(pluralRuleFor('ru')(9007199254740993), 'few');
-      expect(pluralRuleFor('ru')(9007199254740995), 'many');
+    // Compiled to JavaScript an int is a double, and 2^53 + 1 does not
+    // exist: the literals would not compile there, so they are parsed.
+    test('a large int is not turned into a double', testOn: 'vm', () {
+      final odd = int.parse('9007199254740993');
+      expect(format('{n, number}', {'n': odd}), '9007199254740993');
+      expect(pluralRuleFor('ru')(odd), 'few');
+      expect(pluralRuleFor('ru')(odd + 2), 'many');
     });
 
     test('a rule from CLDR text does not throw for them either', () {
